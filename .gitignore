@@ -1,0 +1,9 @@
+# Build artifacts & temporary renders (published MP4s are hosted in GitHub Releases)
+**/build/
+media/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.tmp
+*.log

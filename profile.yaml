@@ -1,0 +1,39 @@
+# User Learning Profile & Daily Pipeline Configuration
+owner: Uwillget
+repository: Uwillget/llm-agent-paper-daily
+
+learner_profile:
+  level: intermediate_advanced
+  summary: >
+    熟悉深度学习与 Transformer 基础（Attention、微调、常见训练流程），能够读懂核心数学公式；
+    讲解时跳过基础概念铺垫，重点剖析问题动机、第一性原理直觉推导、创新点本质、关键消融实验与批判性思考。
+
+topics:
+  - LLM 基础架构与预训练（Transformer、Decoder-only/Encoder-only、MoE、Scaling Laws、长上下文）
+  - 后训练、对齐与推理增强（RLHF、DPO、GRPO、CoT、Test-time Compute、o1/R1 范式）
+  - Agent 核心机制与系统（Planning、Memory、Tool Use、Multi-Agent、Coding/GUI Agent）
+  - 效率优化与新兴范式（FlashAttention、KV Cache、量化、世界模型、自进化）
+
+selection_policy:
+  classic_frontier_ratio: "1:1 alternating"
+  starting_arc: "Transformer -> Frontier -> GPT/Decoder-only -> Frontier -> BERT/Encoder-only -> Frontier -> ..."
+  quality_bar: "经典必须是经受时间检验的里程碑论文；前沿预印本必须具有强原创思想或成为下一波范式爆点的潜力。"
+
+video_spec:
+  style: "hybrid_3b1b_cloud_seminar"
+  target_duration_minutes: "10-15"
+  resolution: "1920x1080"
+  fps: 30
+  structure:
+    part_1: "3B1B / 漫士沉思录风：从痛点出发，用动态几何/矩阵/信息流可视化讲清核心思想与第一性原理直觉"
+    part_2: "Lau 博士云组会风：结合原论文高清图表拆解架构细节、核心消融实验、局限性与后续演进启发"
+  language:
+    narration: "zh-CN"
+    subtitles: "zh-CN (保留关键英文专业术语)"
+    tts_voice: "zh-CN-YunxiNeural"
+    tts_rate: "+5%"
+
+schedule:
+  cron: "0 8 * * *"
+  time_zone: "Asia/Shanghai"
+  delivery: "GitHub commit (PDF, notes, scripts, SRT, keyframes) + GitHub Release (full 1080p MP4)"
