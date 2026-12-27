@@ -26,10 +26,11 @@ llm-agent-paper-daily/
         ├── script.json      # 分段口播与动画同步脚本
         ├── scenes.py        # Manim 动画与云组会场景源码
         ├── subtitles.srt    # 完整时间轴字幕
+        ├── video.mp4        # 完整 1080p 30fps 带配音与内嵌字幕讲解视频
         └── keyframes/       # 各章节关键帧预览
 ```
 
-> **关于完整 1080p 讲解视频**：为保持 Git 仓库轻量与克隆速度，每期成品 `.mp4` 高清讲解视频均发布在对应的 [GitHub Releases](https://github.com/Uwillget/llm-agent-paper-daily/releases) 中，并在 [`INDEX.md`](INDEX.md) 与每期目录的 `README.md` 顶部提供直链。
+> **关于完整 1080p 讲解视频**：每期成品视频采用 H.264 + AAC 高效压缩（约 20–40 MB），直接归档于对应论文目录的 `video.mp4` 中，克隆或拉取仓库即可离线观看，也可在 GitHub 页面点击下载。
 
 ## 每日论文目录
 

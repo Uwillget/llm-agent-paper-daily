@@ -36,4 +36,4 @@ video_spec:
 schedule:
   cron: "0 8 * * *"
   time_zone: "Asia/Shanghai"
-  delivery: "GitHub commit (PDF, notes, scripts, SRT, keyframes) + GitHub Release (full 1080p MP4)"
+  delivery: "GitHub commit (PDF, notes, scripts, SRT, keyframes, and 1080p video.mp4)"

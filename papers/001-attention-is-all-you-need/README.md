@@ -2,7 +2,7 @@
 
 > **论文信息**：Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin. *Attention Is All You Need*. NeurIPS 2017. [arXiv:1706.03762](https://arxiv.org/abs/1706.03762)
 >
-> **类型**：经典奠基（LLM 基础架构原点） | **原文 PDF**：[`paper.pdf`](paper.pdf) | **字幕文件**：[`subtitles.srt`](subtitles.srt) | **完整 1080p 讲解视频**：[GitHub Release `day-001`](https://github.com/Uwillget/llm-agent-paper-daily/releases/tag/day-001)
+> **类型**：经典奠基（LLM 基础架构原点） | **原文 PDF**：[`paper.pdf`](paper.pdf) | **字幕文件**：[`subtitles.srt`](subtitles.srt) | **完整 1080p 讲解视频（13:16）**：[`video.mp4`](video.mp4)
 
 ---
 
