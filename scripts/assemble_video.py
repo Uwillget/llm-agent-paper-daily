@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import math
 import subprocess
@@ -70,14 +71,14 @@ def assemble(paper_dir: Path, output_filename: str):
 
     seg_to_class = {seg["id"]: seg["scene_class"] for seg in script["segments"]}
 
-    # 1. Normalize each rendered scene to exact cumulative frame boundaries (video-only, zero drift)
+    # 1. Normalize each rendered scene to exact cumulative frame boundaries in parallel (video-only, zero drift)
+    norm_jobs: list[tuple[int, str, Path, Path, int]] = []
     norm_files: list[Path] = []
     prev_cum_frames = 0
     for idx, seg_id in enumerate(timings["segment_order"]):
         meta = timings["segments"][seg_id]
         scene_cls = seg_to_class[seg_id]
         vid_path = find_manim_video(media_dir, scene_cls)
-        vid_dur = ffprobe_duration(vid_path)
 
         cum_end_sec = float(meta["global_end"])
         target_cum_frames = int(round(cum_end_sec * FPS))
@@ -85,19 +86,17 @@ def assemble(paper_dir: Path, output_filename: str):
         prev_cum_frames = target_cum_frames
 
         out_seg = norm_dir / f"{idx:02d}_{seg_id}_{seg_frames}.mp4"
-        if (
+        norm_files.append(out_seg)
+        if not (
             out_seg.exists()
             and out_seg.stat().st_size > 5000
             and out_seg.stat().st_mtime >= vid_path.stat().st_mtime
         ):
-            norm_files.append(out_seg)
-            continue
+            norm_jobs.append((idx, seg_id, vid_path, out_seg, seg_frames))
 
-        print(
-            f"[NORM] {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)",
-            flush=True,
-        )
-
+    def _norm_one(job: tuple[int, str, Path, Path, int]) -> str:
+        _, seg_id, vid_path, out_seg, seg_frames = job
+        vid_dur = ffprobe_duration(vid_path)
         vf = "tpad=stop_mode=clone:stop_duration=5,fps=30"
         subprocess.run(
             [
@@ -119,14 +118,19 @@ def assemble(paper_dir: Path, output_filename: str):
                 "-preset",
                 "ultrafast",
                 "-threads",
-                "4",
+                "2",
                 "-pix_fmt",
                 "yuv420p",
                 str(out_seg),
             ],
             check=True,
         )
-        norm_files.append(out_seg)
+        return f"[NORM] {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)"
+
+    if norm_jobs:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            for msg in pool.map(_norm_one, norm_jobs):
+                print(msg, flush=True)
 
     # 2. Losslessly concatenate frame-exact video segments
     concat_list = build_dir / "concat_segments.txt"
@@ -156,6 +160,7 @@ def assemble(paper_dir: Path, output_filename: str):
     )
 
     # 3. Single-pass overlay of LaTeX RGBA subtitle strips + sample-accurate master_audio.wav
+    # Convert ~60 PNG strips to yuva420p BEFORE fps=30 expansion & blend natively in yuv420 (zero 1080p RGB roundtrip!)
     subs_concat_path = Path(timings["subs_concat_path"])
     master_wav_path = Path(timings["master_audio_path"])
     total_dur = float(timings["total_duration"])
@@ -180,7 +185,7 @@ def assemble(paper_dir: Path, output_filename: str):
             "-i",
             str(master_wav_path),
             "-filter_complex",
-            "[1:v]fps=30[sub];[0:v][sub]overlay=0:904:format=auto:eof_action=pass,format=yuv420p[v]",
+            "[1:v]format=yuva420p,fps=30[sub];[0:v][sub]overlay=0:904:format=yuv420:eof_action=pass[v]",
             "-map",
             "[v]",
             "-map",
@@ -192,9 +197,11 @@ def assemble(paper_dir: Path, output_filename: str):
             "-crf",
             "21",
             "-preset",
-            "veryfast",
+            "superfast",
             "-threads",
             "4",
+            "-pix_fmt",
+            "yuv420p",
             "-c:a",
             "aac",
             "-b:a",
@@ -217,36 +224,43 @@ def assemble(paper_dir: Path, output_filename: str):
         flush=True,
     )
 
-    # 4. Extract committed keyframes (1 per scene) + 3-phase QA frames (early/mid/late = 3 per scene)
-    all_qa_frames: list[Path] = []
+    # 4. Extract committed keyframes (1 per scene) + 3-phase QA frames (early/mid/late = 3 per scene) in parallel
+    qa_jobs: list[tuple[int, str, str, float, Path]] = []
     for idx, seg_id in enumerate(timings["segment_order"]):
         meta = timings["segments"][seg_id]
         gs, dur = float(meta["global_start"]), float(meta["duration"])
         for tag, frac in [("a_early", 0.25), ("b_mid", 0.60), ("c_late", 0.90)]:
             sample_t = min(final_dur - 0.1, gs + dur * frac)
             out_qa = qa_dir / f"{idx + 1:02d}_{seg_id}_{tag}.png"
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-v",
-                    "error",
-                    "-ss",
-                    f"{sample_t:.2f}",
-                    "-i",
-                    str(final_mp4),
-                    "-frames:v",
-                    "1",
-                    "-vf",
-                    "scale=1280:-1",
-                    str(out_qa),
-                ],
-                check=True,
-            )
-            all_qa_frames.append(out_qa)
-            if tag == "b_mid":
-                out_kf = keyframes_dir / f"{idx + 1:02d}_{seg_id}.png"
-                Image.open(out_qa).save(str(out_kf))
+            qa_jobs.append((idx, seg_id, tag, sample_t, out_qa))
+
+    def _extract_qa(job: tuple[int, str, str, float, Path]) -> Path:
+        idx, seg_id, tag, sample_t, out_qa = job
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                f"{sample_t:.2f}",
+                "-i",
+                str(final_mp4),
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=1280:-1",
+                str(out_qa),
+            ],
+            check=True,
+        )
+        if tag == "b_mid":
+            out_kf = keyframes_dir / f"{idx + 1:02d}_{seg_id}.png"
+            Image.open(out_qa).save(str(out_kf))
+        return out_qa
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        all_qa_frames = list(pool.map(_extract_qa, qa_jobs))
 
     # Build multi-phase QA contact sheets (up to 15 frames per sheet = 3 cols x 5 rows)
     chunk_sz = 15

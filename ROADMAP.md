@@ -17,15 +17,23 @@
 
 ---
 
-## 第二阶段：前沿爆点论文与里程碑经典持续精读（`007` 起，每日 08:00 自动更新）
+## 第二阶段：架构进阶、推理搜索、Agent 与后训练基石（`007`–`014`）
 
-完成前 6 讲基石课程后，从 **第 007 期** 开始进入常态化更新（**新近高潜力前沿论文** 与 **后训练/推理/Agent 里程碑论文** 交替推进）：
+承接前 6 讲稠密 Transformer 基石，系统攻克**稀疏/线性架构突破、推理时计算与智能体闭环、偏好对齐与规模定律**：
 
-- **前沿追踪方向**：Test-time Compute Scaling、Agentic RL 与长程工具规划、长上下文/线性与稀疏注意力、Self-Evolving / Coding / GUI Agents、World Models 与多模态统一架构。
-- **进阶经典池**：
-  - *Scaling Laws* (Kaplan et al., 2020) & *Chinchilla* (Hoffmann et al., 2022)
-  - *Language Models are Few-Shot Learners (GPT-3)* (Brown et al., 2020)
-  - *InstructGPT* (Ouyang et al., 2022) & *Direct Preference Optimization (DPO)* (Rafailov et al., 2023)
-  - *Chain-of-Thought* (Wei et al., 2022) & *DeepSeek-R1 / GRPO* (2025)
-  - *ReAct: Synergizing Reasoning and Acting* (Yao et al., 2022)
-  - *DeepSeekMoE / Switch Transformers*（细粒度稀疏专家路由）
+| 序号 | 模块主题 | 原论文 | 深潜解决的核心问题 | 状态 |
+| :---: | :--- | :--- | :--- | :---: |
+| 007 | 稀疏混合专家 (MoE) | **Switch Transformers** (Fedus et al., 2022) + DeepSeekMoE | Top-1 路由解耦参数与算力、负载均衡辅助损失、容量因子与现代细粒度共享专家 | 进行中 |
+| 008 | 线性注意力与状态空间 | **Transformers are RNNs: Linear Attention** (Katharopoulos et al., 2020) + Mamba/SSM | 核函数结合律 $O(N^2d)\to O(Nd^2)$、因果前缀和 RNN 对偶性与选择性遗忘门控 | 待渲染 |
+| 009 | 思维链涌现 (CoT) | **Chain-of-Thought Prompting** (Wei et al., 2022) | 固定深度 $\mathrm{TC}^0$ 与动态串行算力、百亿规模相变、三组关键消融与测试时扩展 | ✅ 已完成 |
+| 010 | 思维树与推理时搜索 (ToT) | **Tree of Thoughts** (Yao et al., 2023) | 系统二树搜索四要素、BFS/DFS 剪枝回溯、24 点 (`4%→74%`) 与 MCTS / PRM 演进 | 待渲染 |
+| 011 | 推理与行动闭环 (ReAct) | **ReAct: Synergizing Reasoning and Acting** (Yao et al., 2023) | 扩展动作空间 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$、打破闭源幻觉、工具交互与现代 Agent 骨架 | 待渲染 |
+| 012 | 人类偏好直接对齐 (DPO) | **Direct Preference Optimization** (Rafailov et al., 2023) | KL 约束 RLHF 闭式解、配分函数 $Z(x)$ 抵消、动态梯度权重与在线对齐演进 | 待渲染 |
+| 013 | 算力最优规模法则 | **Training Compute-Optimal LLMs (Chinchilla)** (Hoffmann et al., 2022) | 拉格朗日最优分配、Kaplan 余弦衰减陷阱、`20 tok/param` 法则与推理最优过训练 | 待渲染 |
+| 014 | 纯强化学习长思维链 | **DeepSeek-R1 & GRPO** (DeepSeek-AI, 2025) | 无 Critic 群体相对优势 GRPO、R1-Zero 顿悟时刻、蒸馏超越小模型 RL 与失败复盘 | 待渲染 |
+
+---
+
+## 第三阶段：每日新近前沿爆点论文持续精读（每日 08:00 自动更新）
+
+完成上述架构、推理与 Agent 基石课程后，每日北京时间 08:00 自动追踪最新高潜力前沿预印本与顶会亮点论文（Test-time Compute Scaling、Agentic RL、长程工具/编程/GUI Agent、稀疏与线性混合架构、World Models 与多模态统一模型）。
