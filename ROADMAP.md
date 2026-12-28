@@ -29,8 +29,8 @@
 | 010 | 思维树与推理时搜索 (ToT) | **Tree of Thoughts** (Yao et al., 2023) | 系统二树搜索四要素、BFS/DFS 剪枝回溯、24 点 (`4%→74%`) 与 MCTS / PRM 演进 | ✅ 已完成 |
 | 011 | 推理与行动闭环 (ReAct) | **ReAct: Synergizing Reasoning and Acting** (Yao et al., 2023) | 扩展动作空间 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$、打破闭源幻觉、工具交互与现代 Agent 骨架 | ✅ 已完成 |
 | 012 | 人类偏好直接对齐 (DPO) | **Direct Preference Optimization** (Rafailov et al., 2023) | KL 约束 RLHF 闭式解、配分函数 $Z(x)$ 抵消、动态梯度权重与在线对齐演进 | ✅ 已完成 |
-| 013 | 算力最优规模法则 | **Training Compute-Optimal LLMs (Chinchilla)** (Hoffmann et al., 2022) | 拉格朗日最优分配、Kaplan 余弦衰减陷阱、`20 tok/param` 法则与推理最优过训练 | 进行中 |
-| 014 | 纯强化学习长思维链 | **DeepSeek-R1 & GRPO** (DeepSeek-AI, 2025) | 无 Critic 群体相对优势 GRPO、R1-Zero 顿悟时刻、蒸馏超越小模型 RL 与失败复盘 | 待渲染 |
+| 013 | 算力最优规模法则 | **Training Compute-Optimal LLMs (Chinchilla)** (Hoffmann et al., 2022) | 拉格朗日最优分配、Kaplan 余弦衰减陷阱、`20 tok/param` 法则与推理最优过训练 | ✅ 已完成 |
+| 014 | 纯强化学习长思维链 | **DeepSeek-R1 & GRPO** (DeepSeek-AI, 2025) | 无 Critic 群体相对优势 GRPO、R1-Zero 顿悟时刻、蒸馏超越小模型 RL 与失败复盘 | 进行中 |
 
 ---
 
