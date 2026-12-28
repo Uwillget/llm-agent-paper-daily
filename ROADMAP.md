@@ -13,7 +13,7 @@
 | 003 | 因果自回归与统一生成 | **Language Models are Unsupervised Multitask Learners (GPT-2)** (Radford et al., 2019) | 砍掉 Encoder 的 Decoder-only 范式、自回归条件概率统一多任务与 Zero-shot 泛化 | ✅ 已完成 |
 | 004 | 旋转位置编码与复平面几何 | **RoFormer: Enhanced Transformer with Rotary Position Embedding** (Su et al., 2021) | 从加法正弦编码推导出乘性复数旋转 $e^{im\theta}$、严格相对距离内积与远程衰减 | ✅ 已完成 |
 | 005 | 深层残差动力学与门控前馈层 | **On Layer Normalization in the Transformer Architecture** (Xiong et al., 2020) | Post-LN 梯度失衡与 Warmup 本质、Pre-LN / RMSNorm 恒等通路与 SwiGLU 键值记忆 | ✅ 已完成 |
-| 006 | 硬件感知注意力与 KV Cache | **FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness** (Dao et al., 2022) | GPU HBM 访存墙、Online Softmax 分块递推精确注意力、推理 KV Cache 与 GQA | 进行中 |
+| 006 | 硬件感知注意力与 KV Cache | **FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness** (Dao et al., 2022) | GPU HBM 访存墙、Online Softmax 分块递推精确注意力、推理 KV Cache 与 GQA | ✅ 已完成 |
 
 ---
 
