@@ -71,6 +71,26 @@ def main():
 
     paper_dir = args.paper_dir.resolve()
     scripts_dir = Path(__file__).resolve().parent
+    sys.path.insert(0, str(scripts_dir))
+    from rich_latex import batch_compile_formulas, extract_all_inline_formulas
+    import ast
+
+    # Pre-compile all LaTeX expressions single-threaded to catch syntax errors early & avoid parallel cache contention
+    src = (paper_dir / "scenes.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    all_strs: list[str] = []
+    disp_exprs: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            all_strs.append(node.value)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "math_img":
+            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                disp_exprs.append(node.args[0].value)
+    tex_items = extract_all_inline_formulas(all_strs) + [(e, True) for e in disp_exprs]
+    if tex_items:
+        batch_compile_formulas(tex_items, paper_dir / "build" / "tex_cache")
+        print(f"[PREFLIGHT] Compiled/verified {len(tex_items)} scene LaTeX formulas.", flush=True)
+
     with open(paper_dir / "script.json", "r", encoding="utf-8") as f:
         script = json.load(f)
 
@@ -78,7 +98,7 @@ def main():
     if args.only:
         scene_classes = [c for c in scene_classes if c in args.only]
 
-    print(f"[RENDER] Rendering {len(scene_classes)} scenes at {args.quality} with {args.workers} workers...")
+    print(f"[RENDER] Rendering {len(scene_classes)} scenes at {args.quality} with {args.workers} workers...", flush=True)
     t_all = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         futs = {
@@ -87,9 +107,9 @@ def main():
         }
         for fut in concurrent.futures.as_completed(futs):
             sc, dt = fut.result()
-            print(f"  [OK] {sc:30s} rendered in {dt:5.1f}s")
+            print(f"  [OK] {sc:30s} rendered in {dt:5.1f}s", flush=True)
 
-    print(f"[RENDER] All {len(scene_classes)} scenes completed in {time.time() - t_all:.1f}s.")
+    print(f"[RENDER] All {len(scene_classes)} scenes completed in {time.time() - t_all:.1f}s.", flush=True)
 
 
 if __name__ == "__main__":

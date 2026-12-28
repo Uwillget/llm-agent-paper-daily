@@ -18,7 +18,7 @@ llm-agent-paper-daily/
 ├── profile.yaml         # 学习背景画像、选题策略与视频参数配置
 ├── ROADMAP.md           # 经典线演进路线图与前沿线选文原则
 ├── INDEX.md             # 每日论文台账与快速跳转索引
-├── scripts/             # 可复用自动化生产工具链（Edge-TTS / Mathtext / PyMuPDF / Manim / FFmpeg）
+├── scripts/             # 可复用自动化生产工具链（Edge-TTS / TeXLive LaTeX 混排 / PyMuPDF / Manim / FFmpeg）
 └── papers/
     └── 001-attention-is-all-you-need/
         ├── paper.pdf        # 原文 PDF

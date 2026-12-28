@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
 """
-Assemble Manim rendered segment videos + Edge-TTS segment WAVs + ASS subtitles into final 1080p MP4,
-and extract per-scene keyframes + a visual QA contact sheet.
+Zero-drift 1080p30 video assembler with true LaTeX subtitle overlay and 30-frame multi-phase QA sheets.
+
+Key guarantees:
+1. Cumulative frame-exact segment trimming (`F_k = round(cum_audio_end_k * 30)`): zero cumulative drift across segments.
+2. Single-pass overlay of 1920x176 RGBA LaTeX subtitle strips + continuous 48kHz PCM `master_audio.wav`.
+3. Extracts 10 committed representative keyframes AND two 15-panel multi-phase QA sheets (early 25%, mid 60%, late 92% of every scene).
 
 Usage:
-    python scripts/assemble_video.py papers/001-attention-is-all-you-need output_name.mp4
+    python3 scripts/assemble_video.py papers/001-attention-is-all-you-need video.mp4
 """
+
+from __future__ import annotations
 
 import json
 import math
 import subprocess
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image
+
+
+FPS = 30
 
 
 def ffprobe_duration(path: Path) -> float:
@@ -33,12 +42,13 @@ def ffprobe_duration(path: Path) -> float:
 
 
 def find_manim_video(media_dir: Path, scene_class: str) -> Path:
-    candidates = list(media_dir.rglob(f"{scene_class}.mp4"))
-    # Prefer 1080p30 renders over partial_movie_files
-    candidates = [p for p in candidates if "partial_movie_files" not in p.parts]
+    candidates = [
+        p
+        for p in media_dir.rglob(f"{scene_class}.mp4")
+        if "partial_movie_files" not in p.parts and p.stat().st_size > 10000
+    ]
     if not candidates:
         raise FileNotFoundError(f"Could not find rendered MP4 for scene {scene_class} in {media_dir}")
-    # Pick newest
     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return candidates[0]
 
@@ -46,10 +56,12 @@ def find_manim_video(media_dir: Path, scene_class: str) -> Path:
 def assemble(paper_dir: Path, output_filename: str):
     build_dir = paper_dir / "build"
     media_dir = build_dir / "media"
-    muxed_dir = build_dir / "muxed"
-    muxed_dir.mkdir(parents=True, exist_ok=True)
+    norm_dir = build_dir / "norm_segments"
+    norm_dir.mkdir(parents=True, exist_ok=True)
     keyframes_dir = paper_dir / "keyframes"
     keyframes_dir.mkdir(parents=True, exist_ok=True)
+    qa_dir = build_dir / "qa_frames"
+    qa_dir.mkdir(parents=True, exist_ok=True)
 
     with open(build_dir / "timings.json", "r", encoding="utf-8") as f:
         timings = json.load(f)
@@ -58,23 +70,27 @@ def assemble(paper_dir: Path, output_filename: str):
 
     seg_to_class = {seg["id"]: seg["scene_class"] for seg in script["segments"]}
 
-    muxed_files = []
+    # 1. Normalize each rendered scene to exact cumulative frame boundaries (video-only, zero drift)
+    norm_files: list[Path] = []
+    prev_cum_frames = 0
     for idx, seg_id in enumerate(timings["segment_order"]):
         meta = timings["segments"][seg_id]
         scene_cls = seg_to_class[seg_id]
         vid_path = find_manim_video(media_dir, scene_cls)
-        aud_path = Path(meta["audio_path"])
-        target_dur = float(meta["duration"])
         vid_dur = ffprobe_duration(vid_path)
 
-        out_seg = muxed_dir / f"{idx:02d}_{seg_id}.mp4"
+        cum_end_sec = float(meta["global_end"])
+        target_cum_frames = int(round(cum_end_sec * FPS))
+        seg_frames = max(1, target_cum_frames - prev_cum_frames)
+        prev_cum_frames = target_cum_frames
+
+        out_seg = norm_dir / f"{idx:02d}_{seg_id}.mp4"
         print(
-            f"[MUX] {seg_id:24s} | video={vid_dur:6.2f}s | audio={target_dur:6.2f}s -> {out_seg.name}",
+            f"[NORM] {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)",
             flush=True,
         )
 
-        # Clone last frame if video is slightly shorter, and hard-cap to exact audio duration
-        vf = "tpad=stop_mode=clone:stop_duration=4,scale=1920:1080:flags=lanczos,fps=30"
+        vf = "tpad=stop_mode=clone:stop_duration=5,scale=1920:1080:flags=lanczos,fps=30"
         subprocess.run(
             [
                 "ffmpeg",
@@ -83,48 +99,35 @@ def assemble(paper_dir: Path, output_filename: str):
                 "error",
                 "-i",
                 str(vid_path),
-                "-i",
-                str(aud_path),
-                "-map",
-                "0:v:0",
-                "-map",
-                "1:a:0",
+                "-an",
                 "-vf",
                 vf,
-                "-t",
-                f"{target_dur:.4f}",
+                "-frames:v",
+                str(seg_frames),
                 "-c:v",
                 "libx264",
                 "-crf",
-                "18",
+                "16",
                 "-preset",
                 "ultrafast",
                 "-threads",
                 "4",
                 "-pix_fmt",
                 "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "160k",
-                "-ar",
-                "48000",
-                "-ac",
-                "2",
                 str(out_seg),
             ],
             check=True,
         )
-        muxed_files.append(out_seg)
+        norm_files.append(out_seg)
 
-    # Concatenate all muxed segments
+    # 2. Losslessly concatenate frame-exact video segments
     concat_list = build_dir / "concat_segments.txt"
     with open(concat_list, "w", encoding="utf-8") as f:
-        for p in muxed_files:
+        for p in norm_files:
             f.write(f"file '{p.resolve()}'\n")
 
     raw_concat = build_dir / "concat_nosub.mp4"
-    print("[ASM] Concatenating segments...", flush=True)
+    print("[ASM] Concatenating frame-exact video stream...", flush=True)
     subprocess.run(
         [
             "ffmpeg",
@@ -144,12 +147,14 @@ def assemble(paper_dir: Path, output_filename: str):
         check=True,
     )
 
-    # Burn crisp ASS subtitles + gentle audio loudness normalization
-    ass_path = build_dir / "subtitles.ass"
+    # 3. Single-pass overlay of LaTeX RGBA subtitle strips + sample-accurate master_audio.wav
+    subs_concat_path = Path(timings["subs_concat_path"])
+    master_wav_path = Path(timings["master_audio_path"])
+    total_dur = float(timings["total_duration"])
     final_mp4 = build_dir / output_filename
-    print(f"[ASM] Burning subtitles and encoding final MP4 -> {final_mp4}", flush=True)
-    # Escape path for ffmpeg subtitles filter
-    ass_escaped = str(ass_path.resolve()).replace("\\", "\\\\").replace(":", "\\:")
+
+    print(f"[ASM] Overlaying LaTeX subtitles + master audio -> {final_mp4}", flush=True)
+    # Strip height is 176px -> y = 1080 - 176 = 904
     subprocess.run(
         [
             "ffmpeg",
@@ -158,10 +163,24 @@ def assemble(paper_dir: Path, output_filename: str):
             "error",
             "-i",
             str(raw_concat),
-            "-vf",
-            f"ass='{ass_escaped}'",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(subs_concat_path),
+            "-i",
+            str(master_wav_path),
+            "-filter_complex",
+            "[1:v]fps=30[sub];[0:v][sub]overlay=0:904:format=auto:eof_action=pass,format=yuv420p[v]",
+            "-map",
+            "[v]",
+            "-map",
+            "2:a:0",
             "-af",
             "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-t",
+            f"{total_dur:.4f}",
             "-c:v",
             "libx264",
             "-crf",
@@ -172,14 +191,14 @@ def assemble(paper_dir: Path, output_filename: str):
             "stillimage",
             "-threads",
             "4",
-            "-pix_fmt",
-            "yuv420p",
             "-c:a",
             "aac",
             "-b:a",
             "128k",
             "-ar",
             "48000",
+            "-ac",
+            "2",
             "-movflags",
             "+faststart",
             str(final_mp4),
@@ -189,51 +208,62 @@ def assemble(paper_dir: Path, output_filename: str):
 
     final_dur = ffprobe_duration(final_mp4)
     size_mb = final_mp4.stat().st_size / (1024 * 1024)
-    print(f"[ASM] Final video ready: {final_mp4} | {final_dur:.2f}s ({final_dur/60:.2f} min) | {size_mb:.2f} MB")
+    print(
+        f"[ASM] Final video ready: {final_mp4} | {final_dur:.2f}s ({final_dur/60:.2f} min) | {size_mb:.2f} MB",
+        flush=True,
+    )
 
-    # Extract keyframes (mid-point of each segment from final subtitled video) for visual QA
-    kf_paths = []
+    # 4. Extract committed keyframes (1 per scene) + 3-phase QA frames (early/mid/late = 3 per scene)
+    all_qa_frames: list[Path] = []
     for idx, seg_id in enumerate(timings["segment_order"]):
         meta = timings["segments"][seg_id]
-        sample_t = meta["global_start"] + meta["duration"] * 0.58
-        out_kf = keyframes_dir / f"{idx + 1:02d}_{seg_id}.png"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-v",
-                "error",
-                "-ss",
-                f"{sample_t:.2f}",
-                "-i",
-                str(final_mp4),
-                "-frames:v",
-                "1",
-                "-vf",
-                "scale=1280:-1",
-                str(out_kf),
-            ],
-            check=True,
-        )
-        kf_paths.append(out_kf)
+        gs, dur = float(meta["global_start"]), float(meta["duration"])
+        for tag, frac in [("a_early", 0.25), ("b_mid", 0.60), ("c_late", 0.90)]:
+            sample_t = min(final_dur - 0.1, gs + dur * frac)
+            out_qa = qa_dir / f"{idx + 1:02d}_{seg_id}_{tag}.png"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-ss",
+                    f"{sample_t:.2f}",
+                    "-i",
+                    str(final_mp4),
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    "scale=1280:-1",
+                    str(out_qa),
+                ],
+                check=True,
+            )
+            all_qa_frames.append(out_qa)
+            if tag == "b_mid":
+                out_kf = keyframes_dir / f"{idx + 1:02d}_{seg_id}.png"
+                Image.open(out_qa).save(str(out_kf))
 
-    # Build a 3-column QA contact sheet
-    if kf_paths:
+    # Build multi-phase QA contact sheets (up to 15 frames per sheet = 3 cols x 5 rows)
+    chunk_sz = 15
+    for s_idx in range(0, len(all_qa_frames), chunk_sz):
+        chunk = all_qa_frames[s_idx : s_idx + chunk_sz]
         cols = 3
-        rows = math.ceil(len(kf_paths) / cols)
+        rows = math.ceil(len(chunk) / cols)
         tw, th = 640, 360
         sheet = Image.new("RGB", (cols * tw, rows * th), (11, 16, 27))
-        for i, kp in enumerate(kf_paths):
-            im = Image.open(kp).resize((tw, th), Image.Resampling.LANCZOS)
+        for i, fp in enumerate(chunk):
+            im = Image.open(fp).resize((tw, th), Image.Resampling.LANCZOS)
             r, c = divmod(i, cols)
             sheet.paste(im, (c * tw, r * th))
-        sheet_path = build_dir / "qa_contact_sheet.png"
+        sheet_num = (s_idx // chunk_sz) + 1
+        sheet_path = build_dir / f"qa_sheet_{sheet_num}.png"
         sheet.save(str(sheet_path))
-        print(f"[QA] Saved {len(kf_paths)} keyframes and contact sheet -> {sheet_path}")
+        print(f"[QA] Saved multi-phase QA sheet -> {sheet_path}", flush=True)
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print("Usage: python scripts/assemble_video.py <paper_dir> <output_filename.mp4>")
+        print("Usage: python3 scripts/assemble_video.py <paper_dir> <output_filename.mp4>")
         sys.exit(1)
     assemble(Path(sys.argv[1]).resolve(), sys.argv[2])

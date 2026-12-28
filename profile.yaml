@@ -1,4 +1,4 @@
-# User Learning Profile & Daily Pipeline Configuration
+# Learning Profile & Public-Shareable Video Production Standard
 owner: Uwillget
 repository: Uwillget/llm-agent-paper-daily
 
@@ -6,11 +6,11 @@ learner_profile:
   level: intermediate_advanced
   summary: >
     熟悉深度学习与 Transformer 基础（Attention、微调、常见训练流程），能够读懂核心数学公式；
-    讲解时跳过基础概念铺垫，重点剖析问题动机、第一性原理直觉推导、创新点本质、关键消融实验与批判性思考。
+    讲解时跳过基础概念复述，重点剖析问题动机、第一性原理直觉推导、创新点本质、关键消融实验与批判性思考。
 
 topics:
   - LLM 基础架构与预训练（Transformer、Decoder-only/Encoder-only、MoE、Scaling Laws、长上下文）
-  - 后训练、对齐与推理增强（RLHF、DPO、GRPO、CoT、Test-time Compute、o1/R1 范式）
+  - 后训练、对齐与推理增强（RLHF、DPO、GRPO、CoT、Test-time Compute、RL 推理范式）
   - Agent 核心机制与系统（Planning、Memory、Tool Use、Multi-Agent、Coding/GUI Agent）
   - 效率优化与新兴范式（FlashAttention、KV Cache、量化、世界模型、自进化）
 
@@ -20,16 +20,28 @@ selection_policy:
   quality_bar: "经典必须是经受时间检验的里程碑论文；前沿预印本必须具有强原创思想或成为下一波范式爆点的潜力。"
 
 video_spec:
-  style: "hybrid_3b1b_cloud_seminar"
+  style: "hybrid_intuition_and_paper_deep_dive"
   target_duration_minutes: "10-15"
   resolution: "1920x1080"
   fps: 30
-  structure:
-    part_1: "3B1B / 漫士沉思录风：从痛点出发，用动态几何/矩阵/信息流可视化讲清核心思想与第一性原理直觉"
-    part_2: "Lau 博士云组会风：结合原论文高清图表拆解架构细节、核心消融实验、局限性与后续演进启发"
+  editorial_rules:
+    public_shareable: >
+      视频须作为可直接对外公开分享的独立成片。严禁在画面或旁白中出现任何私人工作流约定或元信息
+      （例如“你已经熟悉...”、“前半段用3B1B风格/后半段云组会风格”、“文件已同步归档到仓库”、
+      “按照经典与前沿1:1交替”、“明早八点第X期”等）。
+    phonetic_tts_vs_latex_subtitles: >
+      script.json 中每一句必须严格分离 `tts`（纯自然口播读法，严禁出现 `_`, `^`, `{`, `}`, `\`, `=`, `O(` 等符号，
+      下标如 h_{t-1} 写作“h t 减 1”，根号 d_k 写作“根号 d k”）与 `sub`（与口播逐词严格对应的行内 `$...$` LaTeX 字幕，
+      严禁对口播做删减或缩写改写）。单条字幕控制在自然短分句（约 15–32 字），确保音画字逐句严丝合缝。
+    true_latex_everywhere: >
+      所有画面标题、卡片要点、图表批注以及底部烧录字幕中的数学公式，均须通过 TeXLive + `rich_latex.py`
+      渲染为真正的 LaTeX 数学排版，严禁在画面或字幕中直接裸露纯文本下划线或 ASCII 伪公式。
+    multi_phase_collision_qa: >
+      每次成片后必须对每一幕按早(25%)、中(60%)、晚(90%)三阶段抽取全套 QA 关键帧网格逐一核验，
+      确保动态过渡全过程零文字遮挡、零曲线穿字、零越界裁切。
   language:
     narration: "zh-CN"
-    subtitles: "zh-CN (保留关键英文专业术语)"
+    subtitles: "zh-CN + inline LaTeX math (保留关键英文专业术语)"
     tts_voice: "zh-CN-YunxiNeural"
     tts_rate: "+5%"
 

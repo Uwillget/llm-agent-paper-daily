@@ -1,41 +1,77 @@
 #!/usr/bin/env python3
 """
-Edge-TTS segmented voiceover synthesis + exact timing + SRT & ASS subtitle generator.
+Sample-accurate Edge-TTS voiceover engine with:
+1. Strict phonetic validation (forbids underscores, raw LaTeX/math symbols in spoken `tts` text).
+2. Sample-exact 48kHz PCM `master_audio.wav` synthesis (zero cumulative A/V drift).
+3. True LaTeX-typeset RGBA subtitle strip generation (`1920x176`) + clean `.srt` export.
 
 Usage:
-    python scripts/tts_engine.py papers/001-attention-is-all-you-need
+    python3 scripts/tts_engine.py papers/001-attention-is-all-you-need
 """
 
+from __future__ import annotations
+
 import asyncio
+import hashlib
 import json
-import math
-import os
+import re
 import subprocess
 import sys
+import wave
 from pathlib import Path
 import edge_tts
+
+from rich_latex import (
+    batch_compile_formulas,
+    extract_all_inline_formulas,
+    render_subtitle_strip_png,
+)
 
 
 DEFAULT_VOICE = "zh-CN-YunxiNeural"
 DEFAULT_RATE = "+5%"
 SAMPLE_RATE = 48000
 
+# Characters / patterns strictly forbidden inside `tts` (spoken phonetic script)
+FORBIDDEN_TTS_CHARS_RE = re.compile(r"[_^{}\\\\$=<>√∞≈≪≫→⇒×÷±·•]")
+FORBIDDEN_TTS_TOKENS_RE = re.compile(
+    r"\b(?:O\(|dk|dv|dff|dmodel|ht|Wq|Wk|Wv|Wo|PE\(|softmax\(|LN\()\b",
+    re.IGNORECASE,
+)
 
-def ffprobe_duration(path: Path) -> float:
-    out = subprocess.check_output(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ],
-        text=True,
-    ).strip()
-    return float(out)
+
+def validate_script_phonetics(script: dict) -> None:
+    """
+    Ensure every line separates spoken `tts` from visual LaTeX `sub` cleanly,
+    and that `tts` never contains raw math syntax that TTS would mispronounce (e.g. '下划线').
+    """
+    errors: list[str] = []
+    for seg in script["segments"]:
+        seg_id = seg["id"]
+        for idx, line in enumerate(seg["lines"]):
+            tts = line.get("tts", line.get("text", "")).strip()
+            sub = line.get("sub", line.get("subtitle", tts)).strip()
+            if not tts:
+                errors.append(f"{seg_id}[{idx}]: empty `tts` field")
+                continue
+            bad_chars = FORBIDDEN_TTS_CHARS_RE.findall(tts)
+            if bad_chars:
+                errors.append(
+                    f"{seg_id}[{idx}]: forbidden raw math symbol(s) {bad_chars} in `tts`: {tts!r} "
+                    f"(spell out phonetically in `tts` and use `$...$` LaTeX in `sub`)"
+                )
+            bad_toks = FORBIDDEN_TTS_TOKENS_RE.findall(tts)
+            if bad_toks:
+                errors.append(
+                    f"{seg_id}[{idx}]: unspaced math identifier(s) {bad_toks} in `tts`: {tts!r} "
+                    f"(add spaces like 'd k', 'h t', 'O n' so TTS pronounces letters clearly)"
+                )
+            # Check `sub` has balanced `$` delimiters
+            if sub.count("$") % 2 != 0:
+                errors.append(f"{seg_id}[{idx}]: unbalanced `$` in `sub`: {sub!r}")
+    if errors:
+        msg = "Phonetic & LaTeX Script Validation Failed:\n  - " + "\n  - ".join(errors)
+        raise ValueError(msg)
 
 
 def fmt_srt_time(sec: float) -> str:
@@ -45,45 +81,6 @@ def fmt_srt_time(sec: float) -> str:
     s = (ms_total % 60000) // 1000
     ms = ms_total % 1000
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
-
-
-def fmt_ass_time(sec: float) -> str:
-    cs_total = max(0, int(round(sec * 100)))
-    h = cs_total // 360000
-    m = (cs_total % 360000) // 6000
-    s = (cs_total % 6000) // 100
-    cs = cs_total % 100
-    return f"{h:d}:{m:02d}:{s:02d}.{cs:02d}"
-
-
-def wrap_subtitle_text(text: str, max_chars: int = 34) -> str:
-    """Split long subtitle lines into at most 2 balanced lines at natural punctuation."""
-    t = text.strip()
-    if len(t) <= max_chars:
-        return t
-    # Find punctuation near midpoint
-    mid = len(t) // 2
-    punc = "，。；：、！？,.;:!?"
-    best_idx = -1
-    best_dist = 999
-    for i, ch in enumerate(t):
-        if ch in punc and 6 <= i <= len(t) - 5:
-            if ch == "." and t[i - 1].isdigit() and t[i + 1].isdigit():
-                continue
-            dist = abs(i - mid)
-            if dist < best_dist:
-                best_dist = dist
-                best_idx = i
-    if best_idx != -1:
-        left = t[: best_idx + 1].strip()
-        right = t[best_idx + 1 :].strip()
-        if right:
-            return f"{left}\\N{right}"
-    # Fallback: split near midpoint without breaking ASCII words
-    split_at = mid
-    while split_at < len(t) - 3 and t[split_at].isascii() and t[split_at].isalnum():
-        split_at += 1
-    return f"{t[:split_at].strip()}\\N{t[split_at:].strip()}"
 
 
 async def synth_one(text: str, out_mp3: Path, voice: str, rate: str, sem: asyncio.Semaphore):
@@ -100,29 +97,7 @@ async def synth_one(text: str, out_mp3: Path, voice: str, rate: str, sem: asynci
                 await asyncio.sleep(1.2 * (attempt + 1))
 
 
-def make_silence_wav(duration: float, out_wav: Path):
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            f"anullsrc=r={SAMPLE_RATE}:cl=mono",
-            "-t",
-            f"{duration:.4f}",
-            "-c:a",
-            "pcm_s16le",
-            str(out_wav),
-        ],
-        check=True,
-    )
-
-
 def mp3_to_clean_wav(in_mp3: Path, out_wav: Path):
-    # Trim excess digital silence at start/end while preserving natural cadence
     subprocess.run(
         [
             "ffmpeg",
@@ -132,8 +107,8 @@ def mp3_to_clean_wav(in_mp3: Path, out_wav: Path):
             "-i",
             str(in_mp3),
             "-af",
-            "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-48dB,"
-            "areverse,silenceremove=start_periods=1:start_silence=0.06:start_threshold=-48dB,areverse",
+            "silenceremove=start_periods=1:start_silence=0.03:start_threshold=-48dB,"
+            "areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-48dB,areverse",
             "-ar",
             str(SAMPLE_RATE),
             "-ac",
@@ -146,34 +121,15 @@ def mp3_to_clean_wav(in_mp3: Path, out_wav: Path):
     )
 
 
-def concat_wavs(wav_list: list[Path], out_wav: Path):
-    list_file = out_wav.with_suffix(".concat.txt")
-    with open(list_file, "w", encoding="utf-8") as f:
-        for w in wav_list:
-            f.write(f"file '{w.resolve()}'\n")
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            str(list_file),
-            "-ar",
-            str(SAMPLE_RATE),
-            "-ac",
-            "1",
-            "-c:a",
-            "pcm_s16le",
-            str(out_wav),
-        ],
-        check=True,
-    )
-    list_file.unlink(missing_ok=True)
+def read_pcm_frames(wav_path: Path) -> bytes:
+    with wave.open(str(wav_path), "rb") as wf:
+        assert wf.getnchannels() == 1 and wf.getsampwidth() == 2 and wf.getframerate() == SAMPLE_RATE
+        return wf.readframes(wf.getnframes())
+
+
+def silence_pcm_bytes(duration_sec: float) -> tuple[bytes, int]:
+    n_samples = max(0, int(round(duration_sec * SAMPLE_RATE)))
+    return b"\x00\x00" * n_samples, n_samples
 
 
 async def build_tts(paper_dir: Path):
@@ -181,120 +137,203 @@ async def build_tts(paper_dir: Path):
     with open(script_path, "r", encoding="utf-8") as f:
         script = json.load(f)
 
+    validate_script_phonetics(script)
+
     voice = script.get("voice", DEFAULT_VOICE)
     rate = script.get("rate", DEFAULT_RATE)
 
     build_dir = paper_dir / "build"
     audio_dir = build_dir / "audio"
     lines_dir = audio_dir / "lines"
+    sub_strips_dir = build_dir / "sub_strips"
+    tex_cache_dir = build_dir / "tex_cache"
     lines_dir.mkdir(parents=True, exist_ok=True)
+    sub_strips_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Synthesize all spoken lines concurrently (bounded concurrency)
+    # 1. Synthesize spoken lines (content-hashed cache so edited lines always re-synthesize!)
     sem = asyncio.Semaphore(4)
     tasks = []
-    line_jobs = []
+    line_records = []
     for seg in script["segments"]:
         seg_id = seg["id"]
         for idx, line in enumerate(seg["lines"]):
-            mp3_path = lines_dir / f"{seg_id}_{idx:03d}.mp3"
-            wav_path = lines_dir / f"{seg_id}_{idx:03d}.wav"
-            line_jobs.append((seg_id, idx, line, mp3_path, wav_path))
+            tts_txt = line.get("tts", line.get("text", "")).strip()
+            sub_txt = line.get("sub", line.get("subtitle", tts_txt)).strip()
+            h = hashlib.sha256(f"{voice}|{rate}|{tts_txt}".encode("utf-8")).hexdigest()[:14]
+            mp3_path = lines_dir / f"{seg_id}_{idx:03d}_{h}.mp3"
+            wav_path = lines_dir / f"{seg_id}_{idx:03d}_{h}.wav"
+            line_records.append((seg_id, idx, line, tts_txt, sub_txt, mp3_path, wav_path))
             if not mp3_path.exists() or mp3_path.stat().st_size < 200:
-                tasks.append(synth_one(line["text"], mp3_path, voice, rate, sem))
+                tasks.append(synth_one(tts_txt, mp3_path, voice, rate, sem))
 
     if tasks:
-        print(f"[TTS] Synthesizing {len(tasks)} lines with {voice} (rate={rate})...")
+        print(f"[TTS] Synthesizing {len(tasks)} lines with {voice} (rate={rate})...", flush=True)
         await asyncio.gather(*tasks)
     else:
-        print("[TTS] All line MP3s already cached.")
+        print("[TTS] All line MP3s cached by content hash.", flush=True)
 
-    # 2. Convert to clean WAVs and assemble per-segment audio + exact timings
+    # Convert MP3s to trimmed 48kHz mono PCM WAVs
+    rec_map: dict[tuple[str, int], tuple[str, str, Path]] = {}
+    for seg_id, idx, line, tts_txt, sub_txt, mp3_path, wav_path in line_records:
+        if not wav_path.exists() or wav_path.stat().st_size < 200:
+            mp3_to_clean_wav(mp3_path, wav_path)
+        rec_map[(seg_id, idx)] = (tts_txt, sub_txt, wav_path)
+
+    # 2. Batch-precompile all inline LaTeX formulas used in subtitles
+    all_subs = [rec_map[(seg["id"], idx)][1] for seg in script["segments"] for idx in range(len(seg["lines"]))]
+    inline_formulas = extract_all_inline_formulas(all_subs)
+    if inline_formulas:
+        print(f"[LATEX-SUB] Batch-compiling {len(inline_formulas)} inline LaTeX tokens...", flush=True)
+        batch_compile_formulas(inline_formulas, tex_cache_dir)
+
+    # 3. Assemble sample-exact master_audio.wav + per-segment WAVs + exact sample-counted timings
+    master_wav_path = audio_dir / "master_audio.wav"
+    master_wf = wave.open(str(master_wav_path), "wb")
+    master_wf.setnchannels(1)
+    master_wf.setsampwidth(2)
+    master_wf.setframerate(SAMPLE_RATE)
+
     timings = {
         "voice": voice,
         "rate": rate,
+        "sample_rate": SAMPLE_RATE,
+        "total_samples": 0,
         "total_duration": 0.0,
         "segments": {},
         "segment_order": [],
     }
-    srt_entries = []
-    ass_entries = []
 
-    global_cursor = 0.0
+    srt_entries: list[tuple[float, float, str]] = []
+    sub_timeline: list[tuple[int, int, str]] = []  # (start_sample, end_sample, sub_latex)
+
+    global_samples = 0
     for seg in script["segments"]:
         seg_id = seg["id"]
         lead_in = float(seg.get("lead_in", 0.35))
         tail_pad = float(seg.get("tail_pad", 0.65))
 
-        seg_wavs = []
-        lead_wav = lines_dir / f"{seg_id}_lead.wav"
-        make_silence_wav(lead_in, lead_wav)
-        seg_wavs.append(lead_wav)
+        seg_pcm = bytearray()
+        seg_samples = 0
 
-        local_cursor = lead_in
+        lead_bytes, lead_n = silence_pcm_bytes(lead_in)
+        seg_pcm.extend(lead_bytes)
+        seg_samples += lead_n
+
         seg_lines_meta = []
-
         for idx, line in enumerate(seg["lines"]):
-            mp3_path = lines_dir / f"{seg_id}_{idx:03d}.mp3"
-            wav_path = lines_dir / f"{seg_id}_{idx:03d}.wav"
-            mp3_to_clean_wav(mp3_path, wav_path)
-            dur = ffprobe_duration(wav_path)
+            tts_txt, sub_txt, wav_path = rec_map[(seg_id, idx)]
+            pcm = read_pcm_frames(wav_path)
+            n_samp = len(pcm) // 2
 
-            start_local = local_cursor
-            end_local = local_cursor + dur
-            start_global = global_cursor + start_local
-            end_global = global_cursor + end_local
+            start_local_samp = seg_samples
+            end_local_samp = seg_samples + n_samp
+            start_glob_samp = global_samples + start_local_samp
+            end_glob_samp = global_samples + end_local_samp
 
-            sub_text = line.get("subtitle", line["text"]).strip()
+            start_local = start_local_samp / SAMPLE_RATE
+            end_local = end_local_samp / SAMPLE_RATE
+            start_global = start_glob_samp / SAMPLE_RATE
+            end_global = end_glob_samp / SAMPLE_RATE
+            dur = n_samp / SAMPLE_RATE
+
             seg_lines_meta.append(
                 {
                     "index": idx,
-                    "text": line["text"],
-                    "subtitle": sub_text,
-                    "start": round(start_local, 4),
-                    "end": round(end_local, 4),
-                    "duration": round(dur, 4),
-                    "global_start": round(start_global, 4),
-                    "global_end": round(end_global, 4),
+                    "tts": tts_txt,
+                    "sub": sub_txt,
+                    "start": round(start_local, 5),
+                    "end": round(end_local, 5),
+                    "duration": round(dur, 5),
+                    "global_start": round(start_global, 5),
+                    "global_end": round(end_global, 5),
                 }
             )
-            srt_entries.append((start_global, end_global, sub_text))
-            ass_entries.append((start_global, end_global, wrap_subtitle_text(sub_text)))
+            srt_entries.append((start_global, end_global, sub_txt))
+            sub_timeline.append((start_glob_samp, end_glob_samp, sub_txt))
 
-            seg_wavs.append(wav_path)
-            local_cursor = end_local
+            seg_pcm.extend(pcm)
+            seg_samples += n_samp
 
-            # Inter-line pause (except after last line, which uses tail_pad)
             if idx < len(seg["lines"]) - 1:
-                pause = float(line.get("pause_after", 0.28))
+                pause = float(line.get("pause_after", 0.22))
                 if pause > 0:
-                    p_wav = lines_dir / f"{seg_id}_{idx:03d}_pause.wav"
-                    make_silence_wav(pause, p_wav)
-                    seg_wavs.append(p_wav)
-                    local_cursor += pause
+                    p_bytes, p_n = silence_pcm_bytes(pause)
+                    seg_pcm.extend(p_bytes)
+                    seg_samples += p_n
 
-        tail_wav = lines_dir / f"{seg_id}_tail.wav"
-        make_silence_wav(tail_pad, tail_wav)
-        seg_wavs.append(tail_wav)
+        tail_bytes, tail_n = silence_pcm_bytes(tail_pad)
+        seg_pcm.extend(tail_bytes)
+        seg_samples += tail_n
 
         seg_out_wav = audio_dir / f"{seg_id}.wav"
-        concat_wavs(seg_wavs, seg_out_wav)
-        actual_seg_dur = ffprobe_duration(seg_out_wav)
+        with wave.open(str(seg_out_wav), "wb") as swf:
+            swf.setnchannels(1)
+            swf.setsampwidth(2)
+            swf.setframerate(SAMPLE_RATE)
+            swf.writeframes(seg_pcm)
+
+        master_wf.writeframes(seg_pcm)
+
+        seg_dur = seg_samples / SAMPLE_RATE
+        glob_start = global_samples / SAMPLE_RATE
+        glob_end = (global_samples + seg_samples) / SAMPLE_RATE
 
         timings["segment_order"].append(seg_id)
         timings["segments"][seg_id] = {
             "id": seg_id,
             "title": seg["title"],
-            "style": seg.get("style", "3b1b"),
-            "duration": round(actual_seg_dur, 4),
-            "global_start": round(global_cursor, 4),
-            "global_end": round(global_cursor + actual_seg_dur, 4),
+            "duration": round(seg_dur, 6),
+            "samples": seg_samples,
+            "global_start": round(glob_start, 6),
+            "global_end": round(glob_end, 6),
             "audio_path": str(seg_out_wav),
             "lines": seg_lines_meta,
         }
-        print(f"  [SEG] {seg_id:24s} | {len(seg_lines_meta):2d} lines | {actual_seg_dur:6.2f}s")
-        global_cursor += actual_seg_dur
+        print(f"  [SEG] {seg_id:28s} | {len(seg_lines_meta):2d} cues | {seg_dur:6.2f}s", flush=True)
+        global_samples += seg_samples
 
-    timings["total_duration"] = round(global_cursor, 4)
+    master_wf.close()
+    total_dur = global_samples / SAMPLE_RATE
+    timings["total_samples"] = global_samples
+    timings["total_duration"] = round(total_dur, 6)
+    timings["master_audio_path"] = str(master_wav_path)
+
+    # 4. Render LaTeX-typeset RGBA subtitle strips + exact FFmpeg concat timeline
+    # Clean stale concat strips
+    for old_p in sub_strips_dir.glob("cue_*.png"):
+        old_p.unlink(missing_ok=True)
+
+    blank_png = sub_strips_dir / "blank.png"
+    render_subtitle_strip_png("", blank_png, tex_cache_dir)
+
+    print(f"[LATEX-SUB] Rendering {len(sub_timeline)} LaTeX subtitle strips...", flush=True)
+    concat_lines: list[str] = []
+    cursor_samp = 0
+    for cue_idx, (st_samp, en_samp, sub_latex) in enumerate(sub_timeline, start=1):
+        # Hold subtitle slightly (+0.10s into silent pause) if gap allows, for natural reading comfort
+        gap_before = st_samp - cursor_samp
+        if gap_before > 0:
+            concat_lines.append(f"file '{blank_png.resolve()}'")
+            concat_lines.append(f"duration {gap_before / SAMPLE_RATE:.6f}")
+            cursor_samp = st_samp
+
+        cue_png = sub_strips_dir / f"cue_{cue_idx:04d}.png"
+        render_subtitle_strip_png(sub_latex, cue_png, tex_cache_dir)
+        cue_dur = (en_samp - st_samp) / SAMPLE_RATE
+        concat_lines.append(f"file '{cue_png.resolve()}'")
+        concat_lines.append(f"duration {cue_dur:.6f}")
+        cursor_samp = en_samp
+
+    if global_samples > cursor_samp:
+        rem = (global_samples - cursor_samp) / SAMPLE_RATE
+        concat_lines.append(f"file '{blank_png.resolve()}'")
+        concat_lines.append(f"duration {rem:.6f}")
+
+    # FFmpeg concat demuxer requires repeating last image file without duration
+    concat_lines.append(f"file '{blank_png.resolve()}'")
+    subs_concat_path = sub_strips_dir / "subs_concat.txt"
+    subs_concat_path.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
+    timings["subs_concat_path"] = str(subs_concat_path)
 
     # Save timings.json
     timings_path = build_dir / "timings.json"
@@ -307,36 +346,15 @@ async def build_tts(paper_dir: Path):
         for i, (st, en, txt) in enumerate(srt_entries, start=1):
             f.write(f"{i}\n{fmt_srt_time(st)} --> {fmt_srt_time(en)}\n{txt}\n\n")
 
-    # Save styled subtitles.ass (for crisp burn-in)
-    ass_path = build_dir / "subtitles.ass"
-    ass_header = """[Script Info]
-Title: LLM & Agent Paper Daily Subtitles
-ScriptType: v4.00+
-PlayResX: 1920
-PlayResY: 1080
-WrapStyle: 0
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Noto Sans CJK SC,42,&H00F8FAFC,&H000000FF,&H00090D16,&HA8090D16,0,0,0,0,100,100,0.8,0,3,10,0,2,110,110,34,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    with open(ass_path, "w", encoding="utf-8") as f:
-        f.write(ass_header)
-        for st, en, txt in ass_entries:
-            safe_txt = txt.replace("\n", "\\N")
-            f.write(f"Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Default,,0,0,0,,{safe_txt}\n")
-
-    mins = timings["total_duration"] / 60.0
-    print(f"[TTS] Done! Total duration: {timings['total_duration']:.2f}s ({mins:.2f} min)")
-    print(f"[TTS] Wrote {timings_path}, {srt_path}, {ass_path}")
+    print(
+        f"[TTS] Complete! Total duration: {total_dur:.2f}s ({total_dur/60:.2f} min), "
+        f"{len(sub_timeline)} LaTeX subtitle cues.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python scripts/tts_engine.py <paper_dir>")
+        print("Usage: python3 scripts/tts_engine.py <paper_dir>")
         sys.exit(1)
     asyncio.run(build_tts(Path(sys.argv[1]).resolve()))
