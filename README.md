@@ -9,9 +9,9 @@
   - **前半段 · 3B1B / 漫士沉思录风**：剥离复杂工程外壳，用动态数学、几何与信息流动画把核心思想讲透。
   - **后半段 · Lau 博士云组会风**：切入原论文高清图表，逐项剖析架构设计、核心消融实验、局限性以及对后续范式的深远影响。
 - **配音与字幕**：中文专业自然口播（公式采用纯语义口播读法，保留关键英文术语）+ 底部 TeXLive 真正 LaTeX 数学排版烧录字幕（同步提供独立 `.srt` 字幕文件，成片支持直接对外公开分享）。
-- **更新频率**：前 6 期为系统化的**现代大模型入门深潜基石课程（`001`–`006`）**；自第 `007` 期起每日北京时间 **08:00**（`Asia/Shanghai`）自动搜集新近高潜力前沿论文与后训练/推理/Agent 里程碑经典持续精读。
+- **更新频率**：前 14 期为系统化的**现代大模型与 Agent 完整基石课程（`001`–`014`）**；自第 `015` 期起每日北京时间 **08:00**（`Asia/Shanghai`）自动搜集新近高潜力前沿论文持续精读。
 
-## 入门深潜基石课程（`001`–`006`，已完结）
+## 第一阶段：现代大模型底层架构基石（`001`–`006`，已完结）
 
 | 期数 | 模块主题 | 奠基论文 | 精读笔记 | 1080p30 讲解视频 |
 | :---: | :--- | :--- | :---: | :---: |
@@ -21,6 +21,19 @@
 | 004 | 旋转位置编码与复平面几何 | *RoFormer: Enhanced Transformer with Rotary Position Embedding* (Su et al., 2021) | [笔记](papers/004-roformer-rotary-position-embedding/README.md) | [07:43 视频](papers/004-roformer-rotary-position-embedding/video.mp4) |
 | 005 | 深层残差动力学与门控前馈层 | *On Layer Normalization in the Transformer Architecture* (Xiong et al., 2020) + RMSNorm & SwiGLU | [笔记](papers/005-preln-norm-and-ffn-dynamics/README.md) | [07:03 视频](papers/005-preln-norm-and-ffn-dynamics/video.mp4) |
 | 006 | 硬件感知注意力与推理架构 | *FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness* (Dao et al., 2022) + KV Cache & GQA | [笔记](papers/006-flashattention-io-and-kv-cache/README.md) | [07:31 视频](papers/006-flashattention-io-and-kv-cache/video.mp4) |
+
+## 第二阶段：架构进阶、推理搜索、Agent 与后训练基石（`007`–`014`，已完结）
+
+| 期数 | 模块主题 | 奠基论文 | 精读笔记 | 1080p30 讲解视频 |
+| :---: | :--- | :--- | :---: | :---: |
+| 007 | 稀疏混合专家 (MoE) | *Switch Transformers* (Fedus et al., 2022) + DeepSeekMoE | [笔记](papers/007-switch-transformers-moe/README.md) | [06:33 视频](papers/007-switch-transformers-moe/video.mp4) |
+| 008 | 线性注意力与状态空间 | *Transformers are RNNs: Linear Attention* (Katharopoulos et al., 2020) + Mamba/GLA/DeltaNet | [笔记](papers/008-linear-attention-and-ssm/README.md) | [06:33 视频](papers/008-linear-attention-and-ssm/video.mp4) |
+| 009 | 思维链涌现 (CoT) | *Chain-of-Thought Prompting* (Wei et al., 2022) | [笔记](papers/009-chain-of-thought-reasoning/README.md) | [06:43 视频](papers/009-chain-of-thought-reasoning/video.mp4) |
+| 010 | 思维树与系统二搜索 (ToT) | *Tree of Thoughts* (Yao et al., 2023) | [笔记](papers/010-tree-of-thoughts-search/README.md) | [06:42 视频](papers/010-tree-of-thoughts-search/video.mp4) |
+| 011 | 推理行动协同与智能体闭环 | *ReAct: Synergizing Reasoning and Acting* (Yao et al., 2023) | [笔记](papers/011-react-reasoning-and-acting/README.md) | [06:50 视频](papers/011-react-reasoning-and-acting/video.mp4) |
+| 012 | 人类偏好直接对齐 (DPO) | *Direct Preference Optimization* (Rafailov et al., 2023) | [笔记](papers/012-direct-preference-optimization/README.md) | [06:49 视频](papers/012-direct-preference-optimization/video.mp4) |
+| 013 | 算力最优规模法则 | *Training Compute-Optimal LLMs (Chinchilla)* (Hoffmann et al., 2022) | [笔记](papers/013-chinchilla-scaling-laws/README.md) | [06:33 视频](papers/013-chinchilla-scaling-laws/video.mp4) |
+| 014 | 纯强化学习长思维链 | *DeepSeek-R1 & GRPO* (DeepSeek-AI, 2025) | [笔记](papers/014-deepseek-r1-grpo-reasoning/README.md) | [06:58 视频](papers/014-deepseek-r1-grpo-reasoning/video.mp4) |
 
 ## 仓库结构
 

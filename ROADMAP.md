@@ -30,10 +30,10 @@
 | 011 | 推理与行动闭环 (ReAct) | **ReAct: Synergizing Reasoning and Acting** (Yao et al., 2023) | 扩展动作空间 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$、打破闭源幻觉、工具交互与现代 Agent 骨架 | ✅ 已完成 |
 | 012 | 人类偏好直接对齐 (DPO) | **Direct Preference Optimization** (Rafailov et al., 2023) | KL 约束 RLHF 闭式解、配分函数 $Z(x)$ 抵消、动态梯度权重与在线对齐演进 | ✅ 已完成 |
 | 013 | 算力最优规模法则 | **Training Compute-Optimal LLMs (Chinchilla)** (Hoffmann et al., 2022) | 拉格朗日最优分配、Kaplan 余弦衰减陷阱、`20 tok/param` 法则与推理最优过训练 | ✅ 已完成 |
-| 014 | 纯强化学习长思维链 | **DeepSeek-R1 & GRPO** (DeepSeek-AI, 2025) | 无 Critic 群体相对优势 GRPO、R1-Zero 顿悟时刻、蒸馏超越小模型 RL 与失败复盘 | 进行中 |
+| 014 | 纯强化学习长思维链 | **DeepSeek-R1 & GRPO** (DeepSeek-AI, 2025) | 无 Critic 群体相对优势 GRPO、R1-Zero 顿悟时刻、蒸馏超越小模型 RL 与失败复盘 | ✅ 已完成 |
 
 ---
 
-## 第三阶段：每日新近前沿爆点论文持续精读（每日 08:00 自动更新）
+## 第三阶段：每日新近前沿爆点论文持续精读（`015` 起，每日 08:00 自动更新）
 
-完成上述架构、推理与 Agent 基石课程后，每日北京时间 08:00 自动追踪最新高潜力前沿预印本与顶会亮点论文（Test-time Compute Scaling、Agentic RL、长程工具/编程/GUI Agent、稀疏与线性混合架构、World Models 与多模态统一模型）。
+完成上述 14 讲现代大模型架构、推理、对齐与 Agent 完整基石课程后，自 **第 015 期** 起每日北京时间 08:00 自动追踪最新高潜力前沿预印本与顶会亮点论文（Test-time Compute Scaling、Agentic RL、长程工具/编程/GUI Agent、稀疏与线性混合架构、World Models 与多模态统一模型）。
