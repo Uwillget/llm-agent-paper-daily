@@ -117,7 +117,7 @@ def assemble(paper_dir: Path, output_filename: str):
                 "-crf",
                 "16",
                 "-preset",
-                "veryfast",
+                "ultrafast",
                 "-threads",
                 "4",
                 "-pix_fmt",
