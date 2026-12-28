@@ -84,13 +84,21 @@ def assemble(paper_dir: Path, output_filename: str):
         seg_frames = max(1, target_cum_frames - prev_cum_frames)
         prev_cum_frames = target_cum_frames
 
-        out_seg = norm_dir / f"{idx:02d}_{seg_id}.mp4"
+        out_seg = norm_dir / f"{idx:02d}_{seg_id}_{seg_frames}.mp4"
+        if (
+            out_seg.exists()
+            and out_seg.stat().st_size > 5000
+            and out_seg.stat().st_mtime >= vid_path.stat().st_mtime
+        ):
+            norm_files.append(out_seg)
+            continue
+
         print(
             f"[NORM] {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)",
             flush=True,
         )
 
-        vf = "tpad=stop_mode=clone:stop_duration=5,scale=1920:1080:flags=lanczos,fps=30"
+        vf = "tpad=stop_mode=clone:stop_duration=5,fps=30"
         subprocess.run(
             [
                 "ffmpeg",
@@ -109,7 +117,7 @@ def assemble(paper_dir: Path, output_filename: str):
                 "-crf",
                 "16",
                 "-preset",
-                "ultrafast",
+                "veryfast",
                 "-threads",
                 "4",
                 "-pix_fmt",
@@ -177,18 +185,14 @@ def assemble(paper_dir: Path, output_filename: str):
             "[v]",
             "-map",
             "2:a:0",
-            "-af",
-            "loudnorm=I=-16:TP=-1.5:LRA=11",
             "-t",
             f"{total_dur:.4f}",
             "-c:v",
             "libx264",
             "-crf",
-            "23",
+            "21",
             "-preset",
             "veryfast",
-            "-tune",
-            "stillimage",
             "-threads",
             "4",
             "-c:a",

@@ -15,8 +15,8 @@ topics:
   - 效率优化与新兴范式（FlashAttention、KV Cache、量化、世界模型、自进化）
 
 selection_policy:
-  classic_frontier_ratio: "1:1 alternating"
-  starting_arc: "Transformer -> Frontier -> GPT/Decoder-only -> Frontier -> BERT/Encoder-only -> Frontier -> ..."
+  foundation_course: "001–006 入门深潜基石课程（Transformer 总纲 -> BERT 双向编码 -> GPT-2 因果解码 -> RoPE 旋转位置几何 -> Pre-LN/RMSNorm/SwiGLU 残差与门控 -> FlashAttention/KV-Cache/GQA 硬件效率）"
+  ongoing_schedule_from_007: "自 007 期起优先搜集新近高潜力前沿论文（Frontier Preprints / Top-Venue Spotlights），并与后训练对齐、长思维链推理、Agent 系统的里程碑论文交替精读"
   quality_bar: "经典必须是经受时间检验的里程碑论文；前沿预印本必须具有强原创思想或成为下一波范式爆点的潜力。"
 
 video_spec:
