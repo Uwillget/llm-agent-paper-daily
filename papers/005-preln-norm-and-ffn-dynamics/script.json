@@ -1,0 +1,262 @@
+{
+  "paper_id": "005-preln-norm-and-ffn-dynamics",
+  "title": "On Layer Normalization in the Transformer Architecture (Pre-LN, RMSNorm & SwiGLU)",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+5%",
+  "segments": [
+    {
+      "id": "s01_intro",
+      "scene_class": "S01Intro",
+      "title": "训练百层深网的隐形功臣：残差归一化与前馈层进化",
+      "lead_in": 0.40,
+      "tail_pad": 0.75,
+      "lines": [
+        {
+          "tts": "在深度学习实践里，有一个曾困扰无数研究者的怪象：训练 ResNet 卷积网络时，一上来就可以给很大的初始学习率；",
+          "sub": "在深度学习实践里，有一个曾困扰无数研究者的怪象：训练 ResNet 时，一上来就可以给很大的初始学习率；",
+          "pause_after": 0.32
+        },
+        {
+          "tts": "唯独训练 2017 年原版 Transformer 时，如果不老老实实加几千步的学习率预热 Warmup，损失函数几乎百分之百当场爆炸崩溃！",
+          "sub": "唯独训练 2017 年原版 Transformer 时，一旦去掉前几千步的学习率预热（Warmup），模型几乎 $100\\%$ 当场发散崩溃！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "2020 年发表于 ICML 的经典论文《论 Transformer 架构中的层归一化》，首次用严密的均值场梯度定理揭开了这桩悬案。",
+          "sub": "2020 年 ICML 经典论文 *On Layer Normalization in the Transformer Architecture*，首次用严密的梯度定理揭开了谜底。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "今天我们以这篇论文为核心，并串联现代大模型的标准组件，彻底讲透三个深层问题：",
+          "sub": "今天我们以这篇论文为核心，串联现代大模型的标准积木，彻底讲透三个深层问题：",
+          "pause_after": 0.32
+        },
+        {
+          "tts": "第一，仅仅把 LayerNorm 从残差加法之后挪到子层入口，为什么就能彻底消灭梯度失衡与 Warmup 依赖？",
+          "sub": "第一，仅仅把 LayerNorm 从残差主干挪进子层入口（Post-LN $\\to$ Pre-LN），为何就能彻底治愈梯度失衡？",
+          "pause_after": 0.35
+        },
+        {
+          "tts": "第二，现代大模型为什么又进一步把 LayerNorm 简化成了砍掉均值计算的 RMSNorm？",
+          "sub": "第二，现代大模型为什么又进一步将 LayerNorm 简化成了砍掉均值中心化的 $\\mathrm{RMSNorm}$？",
+          "pause_after": 0.35
+        },
+        {
+          "tts": "第三，占据大模型三分之二参数量的前馈层 FFN，为什么本质上是事实记忆库，而 SwiGLU 门控又是如何保持参数量不变却显著提升容量的？",
+          "sub": "第三，占据大模型 $2/3$ 参数的前馈层 FFN 为何是键值记忆库？$\\mathrm{SwiGLU}$ 又如何在等参数下提升知识密度？",
+          "pause_after": 0.24
+        }
+      ]
+    },
+    {
+      "id": "s02_warmup_mystery_and_sgd",
+      "scene_class": "S02WarmupMystery",
+      "title": "原文精读：Figure 1 & Figure 2 揭穿“Adam 背锅论”",
+      "lead_in": 0.38,
+      "tail_pad": 0.75,
+      "lines": [
+        {
+          "tts": "先看原论文第二页的 Figure 1 和第四页的 Table 1，对比两种仅差了几行代码的拓扑结构：",
+          "sub": "先看原论文第二页 Figure 1 与第四页 Table 1，对比两种仅差在归一化位置的拓扑结构：",
+          "pause_after": 0.32
+        },
+        {
+          "tts": "左侧原版 Post-LN 把归一化卡在残差相加之后的主干上；右侧 Pre-LN 则把归一化缩进子层支路入口，让残差主干一路畅通无阻。",
+          "sub": "左侧 Post-LN 将归一化卡在残差相加后的主干上；右侧 Pre-LN 则将归一化移入子层支路，保持残差主干直通。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "在原版 Post-LN 上去掉预热到底有多惨？看第四页的 Figure 2 左图德英机器翻译实验：",
+          "sub": "在原版 Post-LN 上去掉预热后果有多严重？看第四页 Figure 2(a) 德英翻译实验：",
+          "pause_after": 0.32
+        },
+        {
+          "tts": "加上四千步预热的绿线能轻松训到 34 BLEU；一旦去掉预热，蓝线和红线当场卡死在 8.45 BLEU，甚至把预热缩到五百步也会崩到只剩 2.77！",
+          "sub": "有 $4000$ 步预热的绿线轻松达到 $34$ BLEU；一旦去掉预热，模型瞬间崩溃至 $8.45$ BLEU，预热过短同样发散！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "当时学界流行一种解释，认为是 Adam 优化器在训练初期二阶动量统计不准导致方差爆炸。",
+          "sub": "当时学界流行一种猜想：把崩溃归咎于 Adam 优化器在训练初期二阶动量估计方差过大。",
+          "pause_after": 0.34
+        },
+        {
+          "tts": "但作者做了一个极干净的对照实验——Figure 2 右图：干脆不用 Adam，直接换回最原始的随机梯度下降 SGD！",
+          "sub": "但作者在 Figure 2(b) 做了一个极干净的证伪实验：彻底不用 Adam，直接换回最朴素的随机梯度下降 SGD！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "结果不用预热的 SGD 同样在十五轮里彻底躺平，BLEU 几乎为零！这铁一般地证明：罪魁祸首绝不是 Adam，而是 Post-LN 结构本身在初始化时就病了！",
+          "sub": "结果无预热的 SGD 同样彻底崩溃（BLEU $\\approx 0$）！这铁证如山地表明：病根不在优化器，而在 Post-LN 拓扑本身！",
+          "pause_after": 0.20
+        }
+      ]
+    },
+    {
+      "id": "s03_gradient_highway_proof",
+      "scene_class": "S03GradientHighwayProof",
+      "title": "均值场第一性原理：主干重缩放诅咒与 Theorem 1",
+      "lead_in": 0.38,
+      "tail_pad": 0.75,
+      "lines": [
+        {
+          "tts": "为什么 Post-LN 在初始化那一刻就出了大问题？我们顺着前向方差与反向梯度走一遍就一目了然了。",
+          "sub": "为什么 Post-LN 在初始化那一刻就出了问题？顺着前向方差与反向链式求导走一遍便一目了然。",
+          "pause_after": 0.35
+        },
+        {
+          "tts": "在 Post-LN 中，每层主干方差为 1 的输入加上子层输出后，总方差会膨胀到大于 1，随后主干上的 LayerNorm 强行除以标准差把它压回 1。",
+          "sub": "在 Post-LN 中，主干信号加上子层输出后方差大于 $1$，主干上的 $\\mathrm{LN}$ 随即强行除以 $\\sqrt{1+\\sigma^2}$ 将其压回 $1$。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "这意味着越靠近底层的原始信号，每向上穿过一层就被打一次折，穿过 L 层后按指数级衰减！",
+          "sub": "这意味着底层信号每向上穿过一层就被重缩放打折一次，穿过 $L$ 层后底层权重以 $(1+\\sigma^2)^{-L/2}$ 指数级稀释！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "反过来求反向传播梯度时，顶层直接连着损失函数，没有被打折，梯度异常庞大；越往底层走，梯度被沿途一连串主干归一化层层削弱。",
+          "sub": "反向求导时恰恰相反：顶层紧贴损失函数，梯度异常巨大；越往底层传播，梯度被沿途一连串主干 $\\mathrm{LN}$ 指数级削弱！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "再看 Pre-LN 的神妙之处：残差主干上没有任何归一化阻拦，前向总方差随着层数 L 呈温和的线性累加，到达顶层时方差约为大 O L。",
+          "sub": "再看 Pre-LN 的精妙之处：残差主干无任何 $\\mathrm{LN}$ 阻拦，前向方差随层数呈温和线性累加 $\\mathrm{Var}(x_L) = \\mathcal{O}(L)$。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "当最后通过顶层全局 Final LayerNorm 时，除以根号 L 的归一化雅可比矩阵，天然就把整网梯度优雅地缩小了根号 L 倍！",
+          "sub": "最后经过顶层 Final $\\mathrm{LN}$ 时，其雅可比矩阵自带因子 $\\frac{1}{\\sqrt{L}}$，天然将顶层梯度温和缩放到安全范围！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "这正是论文第五页核心定理 Theorem 1 的严密结论：Post-LN 顶层梯度范数不随层数 L 衰减，而 Pre-LN 顶层梯度范数随根号 L 自动下降，且主干恒等项保住了所有底层的梯度畅通！",
+          "sub": "这正是第五页 Theorem 1 的结论：Post-LN 顶层梯度为 $\\mathcal{O}(d\\sqrt{\\ln d})$ 不随 $L$ 减小，而 Pre-LN 自动按 $\\mathcal{O}(d\\sqrt{\\frac{\\ln d}{L}})$ 均衡缩放！",
+          "pause_after": 0.20
+        }
+      ]
+    },
+    {
+      "id": "s04_grad_norms_and_speedup",
+      "scene_class": "S04GradNormsAndSpeedup",
+      "title": "原文精读：Figure 3 梯度分布实测与 Figure 5 零预热提速 40%",
+      "lead_in": 0.38,
+      "tail_pad": 0.75,
+      "lines": [
+        {
+          "tts": "理论推导与真实网络的测量吻合吗？看论文第七页极具视觉冲击力的 Figure 3！",
+          "sub": "理论推导与真实网络的梯度测量吻合吗？看论文第七页极具冲击力的 Figure 3！",
+          "pause_after": 0.34
+        },
+        {
+          "tts": "在左起前两张柱状图里，橙色柱子代表原版 Post-LN 在初始化时的各层梯度范数：可以看到第六层顶层高耸入云，越往第一层越急剧萎缩，严重头重脚轻！",
+          "sub": "在 (a)(b) 柱状图中，橙色柱代表 Post-LN 初始化梯度：第 $6$ 层顶层极高、向第 $1$ 层急剧衰减，严重“头重脚轻”！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "所以一旦一上来给正常学习率，顶层权重瞬间被巨型梯度炸飞；所谓四千步 Warmup，本质上就是先用极小步长熬过初期，等主干激活分布慢慢把梯度驯服！",
+          "sub": "因此初始学习率稍大就会炸毁顶层参数；所谓 Warmup，本质是用极小步长熬过初期剧烈失衡的权宜之计！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "而看蓝色柱子代表的 Pre-LN：从第一层到第六层，梯度高度平平整整、均匀如一；右侧折线图更证实，随着层数从 6 层加深到 14 层，Pre-LN 梯度反而越深越温和！",
+          "sub": "反观蓝色柱代表的 Pre-LN：第 $1$ 至 $6$ 层梯度平坦均衡；右图 (c)(d) 更证实随深度 $L$ 增加，Pre-LN 梯度稳步收敛！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "彻底拔掉 Warmup 之后带来了多大的工程红利？看第八页的 Figure 5 BERT 大规模预训练实测：",
+          "sub": "彻底拔掉脆弱的 Warmup 后带来多大工程红利？看第八页 Figure 5 BERT 预训练对比：",
+          "pause_after": 0.32
+        },
+        {
+          "tts": "无预热的 Pre-LN 从第一步起就能大胆使用三倍大的初始学习率，只用五十万步就追平了原版 Post-LN 七十万步的验证集损失，整体训练直接提速百分之四十，下游微调准确率也全面胜出！",
+          "sub": "零预热的 Pre-LN 直接以大初始学习率起跑，仅用 $500\\mathrm{k}$ 步便追平 Post-LN $700\\mathrm{k}$ 步的损失，训练直降 $40\\%$ 耗时！",
+          "pause_after": 0.20
+        }
+      ]
+    },
+    {
+      "id": "s05_rmsnorm_and_deep_nuance",
+      "scene_class": "S05RmsNormAndDeepNuance",
+      "title": "现代进化一：从 LayerNorm 到 RMSNorm 与超深层方差治理",
+      "lead_in": 0.38,
+      "tail_pad": 0.75,
+      "lines": [
+        {
+          "tts": "Pre-LN 解决了归一化放哪儿的问题，紧接着研究者又追问：LayerNorm 内部的计算，真的每一项都不可或缺吗？",
+          "sub": "Pre-LN 解决了归一化“放哪里”的问题；紧接着研究者追问：LayerNorm 内部的运算真的每一步都必要吗？",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "回顾标准 LayerNorm：它要先遍历全维度算出均值 mu 做中心化平移，再算方差 sigma 方做缩放，最后加上可学习缩放 gamma 和偏置 beta。",
+          "sub": "标准 LayerNorm 需先计算均值 $\\mu$ 做中心化平移，再计算标准差 $\\sigma$ 做缩放，最后施加仿射参数 $\\gamma, \\beta$。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "2019 年提出的均方根归一化 RMSNorm 通过大量消融揭示：真正保障梯度平稳的是幅值缩放不变性，减去均值那一步纯属多余！",
+          "sub": "Zhang & Sennrich 提出的 $\\mathrm{RMSNorm}$ 证明：核心收益完全来自“缩放不变性”，减去均值 $\\mu$ 的平移不变性实属冗余！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "RMSNorm 直接砍掉均值计算与加性偏置，只除以各分量平方平均值的平方根。",
+          "sub": "$\\mathrm{RMSNorm}$ 直接砍掉均值与偏置 $\\beta$，仅除以均方根 $\\mathrm{RMS}(\\mathbf{x}) = \\sqrt{\\frac{1}{d}\\sum_{i=1}^d x_i^2 + \\epsilon}$。",
+          "pause_after": 0.35
+        },
+        {
+          "tts": "别小看少算一次均值：在 GPU 上归约求均值受限于显存带宽，砍掉一次全局归约直接省下了百分之十到四十的归一化耗时，精度却分毫不差！",
+          "sub": "在 GPU 上跨维度归约属于典型访存受限操作：少算一次均值归约可节省 $10\\%\\sim 40\\%$ 归一化耗时，模型质量分毫不损！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "同时也要留一份批判性清醒：当现代模型堆叠到上百层时，纯 Pre-LN 主干线性累积的大方差也可能反过来淹没深层支路的微小更新，因此在超深模型里常配合 QK-Norm 或残差缩放因子共同维持表征锐度。",
+          "sub": "批判性补充：当模型深达百层以上，纯 Pre-LN 主干累积的大方差可能稀释深层支路贡献，现代超深模型常配合 QK-Norm 或残差缩放加以平衡。",
+          "pause_after": 0.20
+        }
+      ]
+    },
+    {
+      "id": "s06_ffn_kv_memory_and_swiglu",
+      "scene_class": "S06FfnKvMemoryAndSwiglu",
+      "title": "现代进化二：FFN 的键值记忆本质与 SwiGLU 的 8/3d 密码",
+      "lead_in": 0.38,
+      "tail_pad": 0.85,
+      "lines": [
+        {
+          "tts": "看完了注意力外围的残差与归一化，我们最后把聚光灯打向占据大模型约三分之二参数量的重头戏：前馈网络 FFN。",
+          "sub": "剖析完残差与归一化，最后把聚光灯打向占据大模型约 $2/3$ 总参数的重头戏：前馈网络（FFN）。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "很多人曾把两层 FFN 单纯看作非线性特征变换，直到 Geva 等人的经典机理研究揭示：FFN 在数学上其实就是一个静态的键值注意力记忆库！",
+          "sub": "Geva 等人的机理研究揭示：两层 FFN $\\sum_j \\sigma(\\mathbf{x}\\cdot \\mathbf{k}_j)\\mathbf{v}_j$ 在数学形式上正是一个巨大的静态键值记忆库！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "第一层矩阵的每一行充当模式匹配的键向量 k j，检测输入是否出现了特定概念组合；一旦激活，就按权重把第二层矩阵对应的事实知识值向量 v j 提取叠加到残差流上！",
+          "sub": "第一层行向量 $\\mathbf{k}_j$ 负责检测输入中的特定语义模式；一旦激活，便将第二层列向量存储的事实知识 $\\mathbf{v}_j$ 写入残差流！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "在原版 ReLU 网络里，大于零就线性放行、小于零就一刀切死，不仅容易产生死神经元，单路线性投影的特征筛选力也很粗糙。",
+          "sub": "原版 $\\mathrm{ReLU}$ 将负半轴一刀截断为零，易产生死神经元，且单路线性变换对复杂语义组合的筛选粒度较粗。",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "于是 Transformer 原作者之一 Noam Shazeer 在 2020 年提出了统治至今的 SwiGLU 门控前馈层：用一路经过平滑 Swish 激活的门控分支，与另一路线性上投影分支做逐元素相乘，最后再投影回主干维度！",
+          "sub": "Noam Shazeer 随即提出统治至今的 $\\mathrm{SwiGLU}$：用平滑 $\\mathrm{Swish}$ 门控路与线性上投影路做逐元素乘积，再经 $\\mathbf{W}_{\\mathrm{down}}$ 压回主干！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "顺便揭晓源码里一个著名数字的由来：传统两矩阵中间维是 4 d，总参数为 8 d 方；SwiGLU 变成了三个矩阵，为了保持总参数严格等于 8 d 方，只需把中间维度设为三分之八倍 d！",
+          "sub": "源码彩蛋：传统双矩阵中间维为 $4d$（参数 $8d^2$）；$\\mathrm{SwiGLU}$ 含三个矩阵，故将中间维设为 $\\frac{8}{3}d$，使总参数 $3 \\times \\frac{8}{3}d^2 = 8d^2$ 严格守恒！",
+          "pause_after": 0.36
+        },
+        {
+          "tts": "把今天讲的 Pre-RMSNorm、前面讲的旋转编码 RoPE 与 SwiGLU 门控拼在一起，你就亲手还原出了当今几乎所有主流稠密大模型最核心的标准积木块！感谢观看，我们下期再见！",
+          "sub": "将 Pre-RMSNorm、旋转位置编码 RoPE 与 SwiGLU 拼合在一起，便是今日主流现代大模型的标准积木块！感谢观看，下期再见！",
+          "pause_after": 0.20
+        }
+      ]
+    }
+  ]
+}

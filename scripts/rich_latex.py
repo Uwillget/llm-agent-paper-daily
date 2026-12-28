@@ -63,7 +63,7 @@ def hex_to_rgba(hex_color: str, alpha: int = 255) -> tuple[int, int, int, int]:
 
 
 def _formula_key(tex: str, display: bool = False) -> str:
-    mode = "D" if display else "I"
+    mode = "D2" if display else "I"
     return hashlib.sha256(f"{mode}|{tex.strip()}".encode("utf-8")).hexdigest()[:18]
 
 
@@ -99,12 +99,13 @@ def batch_compile_formulas(
         r"\usepackage{amsmath,amssymb,bm}",
         r"\usepackage[active,tightpage]{preview}",
         r"\setlength{\PreviewBorder}{0pt}",
+        r"\setlength{\textwidth}{50in}",
         r"\pagestyle{empty}",
         r"\begin{document}",
     ]
     for t, disp, _ in todo:
         if disp:
-            lines.append(r"\begin{preview}$\displaystyle " + t + r"$\end{preview}")
+            lines.append(r"\begin{preview}\mbox{$\displaystyle " + t + r"$}\end{preview}")
         else:
             lines.append(r"\begin{preview}$" + t + r"$\end{preview}")
     lines.append(r"\end{document}")
@@ -239,7 +240,7 @@ def render_display_math_png(
     expr = tex.strip()
     if expr.startswith("$") and expr.endswith("$"):
         expr = expr[1:-1].strip()
-    out_key = hashlib.sha256(f"DISP|{expr}|{color}|{target_cap_px:.1f}".encode("utf-8")).hexdigest()[:18]
+    out_key = hashlib.sha256(f"DISP2|{expr}|{color}|{target_cap_px:.1f}".encode("utf-8")).hexdigest()[:18]
     out_path = cache_dir / f"disp_{out_key}.png"
     if out_path.exists():
         return out_path
