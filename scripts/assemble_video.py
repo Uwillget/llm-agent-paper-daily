@@ -57,8 +57,8 @@ def find_manim_video(media_dir: Path, scene_class: str) -> Path:
 def assemble(paper_dir: Path, output_filename: str):
     build_dir = paper_dir / "build"
     media_dir = build_dir / "media"
-    norm_dir = build_dir / "norm_segments"
-    norm_dir.mkdir(parents=True, exist_ok=True)
+    seg_dir = build_dir / "final_segments"
+    seg_dir.mkdir(parents=True, exist_ok=True)
     keyframes_dir = paper_dir / "keyframes"
     keyframes_dir.mkdir(parents=True, exist_ok=True)
     qa_dir = build_dir / "qa_frames"
@@ -70,11 +70,15 @@ def assemble(paper_dir: Path, output_filename: str):
         script = json.load(f)
 
     seg_to_class = {seg["id"]: seg["scene_class"] for seg in script["segments"]}
+    sub_strips_dir = build_dir / "sub_strips"
+    blank_png = (sub_strips_dir / "blank.png").resolve()
 
-    # 1. Normalize each rendered scene to exact cumulative frame boundaries in parallel (video-only, zero drift)
-    norm_jobs: list[tuple[int, str, Path, Path, int]] = []
-    norm_files: list[Path] = []
+    # 1. Build per-scene LaTeX subtitle concat timelines and render all scenes in parallel (single-pass trim + overlay + x264)
+    seg_jobs: list[tuple[int, str, Path, Path, Path, int]] = []
+    final_seg_files: list[Path] = []
     prev_cum_frames = 0
+    global_cue_idx = 0
+
     for idx, seg_id in enumerate(timings["segment_order"]):
         meta = timings["segments"][seg_id]
         scene_cls = seg_to_class[seg_id]
@@ -84,20 +88,45 @@ def assemble(paper_dir: Path, output_filename: str):
         target_cum_frames = int(round(cum_end_sec * FPS))
         seg_frames = max(1, target_cum_frames - prev_cum_frames)
         prev_cum_frames = target_cum_frames
+        seg_target_dur = seg_frames / FPS
 
-        out_seg = norm_dir / f"{idx:02d}_{seg_id}_{seg_frames}.mp4"
-        norm_files.append(out_seg)
+        # Build exact scene-local subtitle concat timeline matching cue_0001..N
+        sub_lines: list[str] = []
+        cursor_t = 0.0
+        max_sub_mtime = blank_png.stat().st_mtime
+        for line in meta["lines"]:
+            global_cue_idx += 1
+            cue_png = (sub_strips_dir / f"cue_{global_cue_idx:04d}.png").resolve()
+            max_sub_mtime = max(max_sub_mtime, cue_png.stat().st_mtime)
+            st = float(line["start"])
+            en = float(line["end"])
+            if st - cursor_t > 1e-4:
+                sub_lines.append(f"file '{blank_png}'")
+                sub_lines.append(f"duration {st - cursor_t:.6f}")
+            sub_lines.append(f"file '{cue_png}'")
+            sub_lines.append(f"duration {max(0.01, en - st):.6f}")
+            cursor_t = en
+        if seg_target_dur - cursor_t > 1e-4:
+            sub_lines.append(f"file '{blank_png}'")
+            sub_lines.append(f"duration {seg_target_dur - cursor_t:.6f}")
+        sub_lines.append(f"file '{blank_png}'")
+
+        seg_sub_txt = seg_dir / f"{idx:02d}_{seg_id}_subs.txt"
+        seg_sub_txt.write_text("\n".join(sub_lines) + "\n", encoding="utf-8")
+
+        out_seg = seg_dir / f"{idx:02d}_{seg_id}_{seg_frames}.mp4"
+        final_seg_files.append(out_seg)
+        dep_mtime = max(vid_path.stat().st_mtime, max_sub_mtime)
         if not (
             out_seg.exists()
             and out_seg.stat().st_size > 5000
-            and out_seg.stat().st_mtime >= vid_path.stat().st_mtime
+            and out_seg.stat().st_mtime >= dep_mtime
         ):
-            norm_jobs.append((idx, seg_id, vid_path, out_seg, seg_frames))
+            seg_jobs.append((idx, seg_id, vid_path, seg_sub_txt, out_seg, seg_frames))
 
-    def _norm_one(job: tuple[int, str, Path, Path, int]) -> str:
-        _, seg_id, vid_path, out_seg, seg_frames = job
+    def _encode_scene_with_subs(job: tuple[int, str, Path, Path, Path, int]) -> str:
+        _, seg_id, vid_path, seg_sub_txt, out_seg, seg_frames = job
         vid_dur = ffprobe_duration(vid_path)
-        vf = "tpad=stop_mode=clone:stop_duration=5,fps=30"
         subprocess.run(
             [
                 "ffmpeg",
@@ -106,40 +135,55 @@ def assemble(paper_dir: Path, output_filename: str):
                 "error",
                 "-i",
                 str(vid_path),
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(seg_sub_txt),
                 "-an",
-                "-vf",
-                vf,
+                "-filter_complex",
+                "[0:v]tpad=stop_mode=clone:stop_duration=5,fps=30[v0];"
+                "[1:v]format=yuva420p,fps=30[sub];"
+                "[v0][sub]overlay=0:904:format=yuv420:eof_action=pass[v]",
+                "-map",
+                "[v]",
                 "-frames:v",
                 str(seg_frames),
                 "-c:v",
                 "libx264",
                 "-crf",
-                "16",
+                "21",
                 "-preset",
-                "ultrafast",
+                "superfast",
                 "-threads",
                 "2",
                 "-pix_fmt",
                 "yuv420p",
+                "-video_track_timescale",
+                "15360",
                 str(out_seg),
             ],
             check=True,
         )
-        return f"[NORM] {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)"
+        return f"[ENC]  {seg_id:28s} | raw={vid_dur:6.2f}s | exact_frames={seg_frames:4d} ({seg_frames/FPS:6.2f}s)"
 
-    if norm_jobs:
+    if seg_jobs:
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-            for msg in pool.map(_norm_one, norm_jobs):
+            for msg in pool.map(_encode_scene_with_subs, seg_jobs):
                 print(msg, flush=True)
 
-    # 2. Losslessly concatenate frame-exact video segments
-    concat_list = build_dir / "concat_segments.txt"
+    # 2. Losslessly concatenate frame-exact subtitled segments + mux continuous 48kHz master_audio.wav
+    concat_list = build_dir / "concat_final_segments.txt"
     with open(concat_list, "w", encoding="utf-8") as f:
-        for p in norm_files:
+        for p in final_seg_files:
             f.write(f"file '{p.resolve()}'\n")
 
-    raw_concat = build_dir / "concat_nosub.mp4"
-    print("[ASM] Concatenating frame-exact video stream...", flush=True)
+    master_wav_path = Path(timings["master_audio_path"])
+    total_dur = float(timings["total_duration"])
+    final_mp4 = build_dir / output_filename
+
+    print(f"[ASM] Losslessly concatenating subtitled segments + muxing master audio -> {final_mp4}", flush=True)
     subprocess.run(
         [
             "ffmpeg",
@@ -152,56 +196,16 @@ def assemble(paper_dir: Path, output_filename: str):
             "0",
             "-i",
             str(concat_list),
-            "-c",
-            "copy",
-            str(raw_concat),
-        ],
-        check=True,
-    )
-
-    # 3. Single-pass overlay of LaTeX RGBA subtitle strips + sample-accurate master_audio.wav
-    # Convert ~60 PNG strips to yuva420p BEFORE fps=30 expansion & blend natively in yuv420 (zero 1080p RGB roundtrip!)
-    subs_concat_path = Path(timings["subs_concat_path"])
-    master_wav_path = Path(timings["master_audio_path"])
-    total_dur = float(timings["total_duration"])
-    final_mp4 = build_dir / output_filename
-
-    print(f"[ASM] Overlaying LaTeX subtitles + master audio -> {final_mp4}", flush=True)
-    # Strip height is 176px -> y = 1080 - 176 = 904
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-i",
-            str(raw_concat),
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            str(subs_concat_path),
             "-i",
             str(master_wav_path),
-            "-filter_complex",
-            "[1:v]format=yuva420p,fps=30[sub];[0:v][sub]overlay=0:904:format=yuv420:eof_action=pass[v]",
             "-map",
-            "[v]",
+            "0:v:0",
             "-map",
-            "2:a:0",
+            "1:a:0",
             "-t",
             f"{total_dur:.4f}",
             "-c:v",
-            "libx264",
-            "-crf",
-            "21",
-            "-preset",
-            "superfast",
-            "-threads",
-            "4",
-            "-pix_fmt",
-            "yuv420p",
+            "copy",
             "-c:a",
             "aac",
             "-b:a",
