@@ -35,6 +35,12 @@
 | 013 | 算力最优规模法则 | *Training Compute-Optimal LLMs (Chinchilla)* (Hoffmann et al., 2022) | [笔记](papers/013-chinchilla-scaling-laws/README.md) | [06:33 视频](papers/013-chinchilla-scaling-laws/video.mp4) |
 | 014 | 纯强化学习长思维链 | *DeepSeek-R1 & GRPO* (DeepSeek-AI, 2025) | [笔记](papers/014-deepseek-r1-grpo-reasoning/README.md) | [06:58 视频](papers/014-deepseek-r1-grpo-reasoning/video.mp4) |
 
+## 第三阶段：前沿高潜力爆点论文持续精读（`015` 起）
+
+| 期数 | 模块主题 | 前沿论文 | 精读笔记 | 1080p30 讲解视频 |
+| :---: | :--- | :--- | :---: | :---: |
+| 015 | 测试时算力扩展 | *Scaling LLM Test-Time Compute Optimally* (Snell et al., 2024 / ICLR 2025 Spotlight) | [笔记](papers/015-scaling-test-time-compute/README.md) | [07:04 视频](papers/015-scaling-test-time-compute/video.mp4) |
+
 ## 仓库结构
 
 ```text
