@@ -36,4 +36,8 @@
 
 ## 第三阶段：每日新近前沿爆点论文持续精读（`015` 起，每日 08:00 自动更新）
 
-完成上述 14 讲现代大模型架构、推理、对齐与 Agent 完整基石课程后，自 **第 015 期** 起每日北京时间 08:00 自动追踪最新高潜力前沿预印本与顶会亮点论文（Test-time Compute Scaling、Agentic RL、长程工具/编程/GUI Agent、稀疏与线性混合架构、World Models 与多模态统一模型）。
+完成上述 14 讲现代大模型架构、推理、对齐与 Agent 完整基石课程后，自 **第 015 期** 起每日北京时间 08:00 自动追踪最新高潜力前沿预印本与顶会亮点论文（Test-time Compute Scaling、Agentic RL、长程工具/编程/GUI Agent、稀疏与线性混合架构、World Models 与多模态统一模型）：
+
+| 序号 | 模块主题 | 原论文 | 深潜解决的核心问题 | 状态 |
+| :---: | :--- | :--- | :--- | :---: |
+| 015 | 测试时算力扩展 | **Scaling LLM Test-Time Compute Optimally** (Snell et al., 2024 / ICLR 2025 Spotlight) | 突破预训练数据墙、PRM 搜索双刃剑与奖励作弊、顺序修正分布、FLOPs 兑换率反超 14 倍大模型 | ✅ 已完成 |
