@@ -41,3 +41,4 @@
 | 序号 | 模块主题 | 原论文 | 深潜解决的核心问题 | 状态 |
 | :---: | :--- | :--- | :--- | :---: |
 | 015 | 测试时算力扩展 | **Scaling LLM Test-Time Compute Optimally** (Snell et al., 2024 / ICLR 2025 Spotlight) | 突破预训练数据墙、PRM 搜索双刃剑与奖励作弊、顺序修正分布、FLOPs 兑换率反超 14 倍大模型 | ✅ 已完成 |
+| 016 | 语言强化学习与自反思 | **Reflexion: Language Agents with Verbal Reinforcement Learning** (Shinn et al., 2023 / NeurIPS 2023) | 冻结权重与语义梯度、Actor-Evaluator-Reflection 三位一体、ALFWorld 具身破局、HotpotQA 记忆消融与假阳性陷阱 | ✅ 已完成 |

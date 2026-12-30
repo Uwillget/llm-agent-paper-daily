@@ -40,6 +40,7 @@
 | 期数 | 模块主题 | 前沿论文 | 精读笔记 | 1080p30 讲解视频 |
 | :---: | :--- | :--- | :---: | :---: |
 | 015 | 测试时算力扩展 | *Scaling LLM Test-Time Compute Optimally* (Snell et al., 2024 / ICLR 2025 Spotlight) | [笔记](papers/015-scaling-test-time-compute/README.md) | [07:04 视频](papers/015-scaling-test-time-compute/video.mp4) |
+| 016 | 语言强化学习与自反思 | *Reflexion: Language Agents with Verbal Reinforcement Learning* (Shinn et al., 2023 / NeurIPS 2023) | [笔记](papers/016-reflexion-verbal-reinforcement-learning/README.md) | [06:55 视频](papers/016-reflexion-verbal-reinforcement-learning/video.mp4) |
 
 ## 仓库结构
 
