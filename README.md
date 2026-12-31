@@ -41,6 +41,7 @@
 | :---: | :--- | :--- | :---: | :---: |
 | 015 | 测试时算力扩展 | *Scaling LLM Test-Time Compute Optimally* (Snell et al., 2024 / ICLR 2025 Spotlight) | [笔记](papers/015-scaling-test-time-compute/README.md) | [07:04 视频](papers/015-scaling-test-time-compute/video.mp4) |
 | 016 | 语言强化学习与自反思 | *Reflexion: Language Agents with Verbal Reinforcement Learning* (Shinn et al., 2023 / NeurIPS 2023) | [笔记](papers/016-reflexion-verbal-reinforcement-learning/README.md) | [06:55 视频](papers/016-reflexion-verbal-reinforcement-learning/video.mp4) |
+| 017 | 智能体计算机接口 (ACI) | *SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering* (Yang et al., 2024 / NeurIPS 2024) | [笔记](papers/017-swe-agent-computer-interfaces/README.md) | [07:12 视频](papers/017-swe-agent-computer-interfaces/video.mp4) |
 
 ## 仓库结构
 
