@@ -44,3 +44,4 @@
 | 016 | 语言强化学习与自反思 | **Reflexion: Language Agents with Verbal Reinforcement Learning** (Shinn et al., 2023 / NeurIPS 2023) | 冻结权重与语义梯度、Actor-Evaluator-Reflection 三位一体、ALFWorld 具身破局、HotpotQA 记忆消融与假阳性陷阱 | ✅ 已完成 |
 | 017 | 智能体计算机接口 (ACI) | **SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering** (Yang et al., 2024 / NeurIPS 2024) | 人机交互到 ACI 认知阻抗对齐、三大定制工具栈、Linter 语法安全拦截、SWE-bench 突破 12.5% (6.4x) 与全套消融 | ✅ 已完成 |
 | 018 | 分层虚拟内存与 Agent OS | **MemGPT: Towards LLMs as Operating Systems** (Packer et al., 2023 / ICML 2024) | 操作系统虚拟内存映射、Prompt 高速 RAM 与磁盘解耦、70% 告警换页、心跳函数链与 128k 多跳指针穿透 | ✅ 已完成 |
+| 019 | 具身终身学习与代码动作空间 | **Voyager: An Open-Ended Embodied Agent with Large Language Models** (Wang et al., 2023 / NeurIPS 2023 Spotlight) | 代码作为动作表征、近侧发展区自动课程、向量技能库有向无环图、三重视窗闭环与 15.3x 钻石科技树突破 | ✅ 已完成 |
